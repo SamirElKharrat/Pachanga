@@ -40,7 +40,7 @@ const DAILY_LIMIT = 3;
 const GUARANTEE_AFTER = 10;
 const RARE_OR_BETTER = ['raro', 'epico', 'leg'];
 
-const RARITY_LABEL = { comun: 'Común', poco: 'Poco común', raro: 'Raro', epico: 'Épico', leg: 'Legendario' };
+const RARITY_LABEL = { comun: 'Común', poco: 'Infrecuente', raro: 'Raro', epico: 'Épico', leg: 'Legendario' };
 
 /** Los cosméticos que pueden salir, sacados del catálogo de la tienda. */
 const pool = (fn) => shop.ITEMS.filter(i => i.kind !== 'card' && fn(i)).map(i => i.id);
@@ -48,20 +48,22 @@ const POOLS = {
     colors: pool(i => i.kind === 'color' && i.price <= 20),
     frames: pool(i => i.kind === 'frame' && i.price <= 20),
     banners: pool(i => i.kind === 'banner'),
-    titles: pool(i => i.kind === 'title'),
     animated: pool(i => (i.kind === 'frame' || i.kind === 'color') && i.price >= 50),
 };
+
+/** Las cartas de una rareza: un solo premio, y dentro de él sale una cualquiera. */
+const cardsOf = (rarity) => Object.keys(cards.CARDS).filter(k => cards.CARDS[k].rarity === rarity);
 
 /**
  * La tabla de premios. `bp` es la probabilidad en puntos básicos (de 10.000) y
  * cada premio de una rareza sale con la misma probabilidad que los demás.
  */
 const TABLE = Object.freeze([
-    { rarity: 'comun', bp: 6000, prizes: [{ kind: 'coins', amount: 5 }, { kind: 'coins', amount: 8 }] },
-    { rarity: 'poco', bp: 2500, prizes: [{ kind: 'card', card: 'chivato' }, { kind: 'coins', amount: 12 }, { kind: 'cosmetic', pool: 'colors', label: 'Un color de nombre' }] },
-    { rarity: 'raro', bp: 1100, prizes: [{ kind: 'card', card: 'escudo' }, { kind: 'card', card: 'gafe' }, { kind: 'card', card: 'robo' }, { kind: 'cosmetic', pool: 'frames', label: 'Un marco de avatar' }, { kind: 'cosmetic', pool: 'banners', label: 'Un banner' }] },
-    { rarity: 'epico', bp: 350, prizes: [{ kind: 'card', card: 'doble' }, { kind: 'card', card: 'espejo' }, { kind: 'cosmetic', pool: 'titles', label: 'Un título' }] },
-    { rarity: 'leg', bp: 50, prizes: [{ kind: 'card', card: 'dorada' }, { kind: 'cosmetic', pool: 'animated', label: 'Un marco o color animado (Arcoíris o Flame)' }] },
+    { rarity: 'comun', bp: 6000, prizes: [{ kind: 'coins', amount: 5 }, { kind: 'coins', amount: 8 }, { kind: 'card', any: 'comun', label: 'Una carta común' }] },
+    { rarity: 'poco', bp: 2500, prizes: [{ kind: 'card', any: 'poco', label: 'Una carta infrecuente' }, { kind: 'coins', amount: 12 }, { kind: 'cosmetic', pool: 'colors', label: 'Un color de nombre' }] },
+    { rarity: 'raro', bp: 1100, prizes: [{ kind: 'card', any: 'raro', label: 'Una carta rara' }, { kind: 'cosmetic', pool: 'frames', label: 'Un marco de avatar' }, { kind: 'cosmetic', pool: 'banners', label: 'Un banner' }] },
+    { rarity: 'epico', bp: 350, prizes: [{ kind: 'card', any: 'epico', label: 'Una carta épica' }, { kind: 'coins', amount: 30 }] },
+    { rarity: 'leg', bp: 50, prizes: [{ kind: 'card', any: 'leg', label: 'Una carta legendaria' }, { kind: 'cosmetic', pool: 'animated', label: 'Un marco o color animado (Arcoíris o Flame)' }] },
 ]);
 
 /**
@@ -82,11 +84,12 @@ function rollRarity(randInt, guaranteed = false) {
     return rows[rows.length - 1].rarity;
 }
 
-/** Elige el premio dentro de la rareza (y el cosmético dentro de su grupo). */
+/** Elige el premio dentro de la rareza (y la carta o el cosmético dentro de su grupo). */
 function rollPrize(rarity, randInt) {
     const row = TABLE.find(r => r.rarity === rarity);
     const p = row.prizes[randInt(row.prizes.length)];
-    if (p.kind !== 'cosmetic') return { ...p };
+    if (p.kind === 'coins') return { ...p };
+    if (p.kind === 'card') { const keys = cardsOf(p.any); return { kind: 'card', card: keys[randInt(keys.length)] }; }
     const ids = POOLS[p.pool];
     return { kind: 'cosmetic', id: ids[randInt(ids.length)] };
 }
@@ -99,9 +102,7 @@ function tableView() {
         rarity: r.rarity,
         label: RARITY_LABEL[r.rarity],
         pct: r.bp / 100,
-        prizes: r.prizes.map(p => (p.kind === 'coins' ? `${p.amount} pachanguitas`
-            : p.kind === 'card' ? `Carta ${cards.CARDS[p.card].label}`
-                : p.label)),
+        prizes: r.prizes.map(p => (p.kind === 'coins' ? `${p.amount} pachanguitas` : p.label)),
     }));
 }
 
@@ -111,10 +112,11 @@ function prizeView(open) {
     if (open.prize_kind === 'coins') return { ...base, kind: 'coins', label: `${open.coins} pachanguitas` };
     if (open.prize_kind === 'card') {
         const c = cards.CARDS[open.prize_id];
-        return { ...base, kind: 'card', card: open.prize_id, label: `Carta ${c.label}`, cardRarity: c.rarity };
+        if (!c) return { ...base, kind: 'card', label: 'Una carta retirada' };
+        return { ...base, kind: 'card', card: open.prize_id, label: `Carta ${c.label}`, short: c.short, cardRarity: c.rarity };
     }
     const item = shop.itemOf(open.prize_id);
-    return { ...base, kind: 'cosmetic', id: open.prize_id, cosmeticKind: item?.kind, name: item?.label, label: item ? `${shop.SLOTS[item.kind]}: ${item.label}` : open.prize_id };
+    return { ...base, kind: 'cosmetic', id: open.prize_id, cosmeticKind: item?.kind, name: item?.label, label: item ? `${shop.SLOTS[item.kind]}: ${item.label}` : 'Un cosmético retirado' };
 }
 
 /** Cuántos cofres ha abierto hoy (hora de Madrid), entre todos. */

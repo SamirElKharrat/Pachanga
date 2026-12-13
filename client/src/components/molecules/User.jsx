@@ -10,7 +10,7 @@ import CoinHistory from '../atoms/CoinHistory';
 import { CoinIcon } from '../atoms/CoinBalance';
 import useCoins, { refreshCoins } from '../../hooks/useCoins';
 import { useEquipped } from '../../hooks/useCosmetics';
-import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../atoms/cosmetics/Cosmetic';
+import { CosmeticFrame, CosmeticName } from '../atoms/cosmetics/Cosmetic';
 import { Banner } from '../atoms/cosmetics/Banner';
 import { Avatar, Button, Card, Divider, Field, Input, Spinner, Tabs, Text, Title, cx } from '../ui';
 
@@ -121,7 +121,7 @@ function Settings({ user, saving, onEmail, onPassword }) {
 
 /**
  * El perfil: una cabecera de jugador (portada, foto con su marco, nombre con su color
- * y título, y tus cifras) y cuatro pestañas: Resumen, Inventario, Monedas y Ajustes
+ * y tus cifras) y cuatro pestañas: Resumen, Inventario, Monedas y Ajustes
  * (tus datos y la contraseña).
  *
  * La pestaña va en el hash (#inventario, #monedas, #ajustes), así que los enlaces de
@@ -272,7 +272,7 @@ export default function User() {
 
     const isAdmin = localStorage.getItem('admin') === 'true';
     const lastMove = (wallet.movements || []).find(m => m.amount !== 0);
-    const wearsSomething = Boolean(equipped.frame || equipped.color || equipped.title);
+    const wearsSomething = Boolean(equipped.frame || equipped.color || equipped.banner);
 
     const leaguesText = `${leagues} ${leagues === 1 ? 'liga' : 'ligas'}`;
     const titlesText = `${titles} ${titles === 1 ? 'título' : 'títulos'}`;
@@ -300,9 +300,7 @@ export default function User() {
                         {avatar(40)}
                         <div className="flex min-w-0 flex-col">
                             <span className="truncate font-bold text-ink"><CosmeticName userId={user?.id}>{user?.username}</CosmeticName></span>
-                            {equipped.title
-                                ? <CosmeticTitle userId={user?.id} />
-                                : <Text tone="soft" size="xs">{wearsSomething ? 'Sin título' : 'Sin marco, color ni título'}</Text>}
+                            {!wearsSomething && <Text tone="soft" size="xs">Sin marco, color ni banner</Text>}
                         </div>
                     </div>
                     <Text tone="soft" className="text-[13px]">Cámbialo en tu inventario</Text>
@@ -347,7 +345,7 @@ export default function User() {
             {/* ── Cabecera de jugador ── */}
             <Card padding="none">
                 {/* La portada: tu banner, o una con los colores del tema */}
-                <div className="cos-banner-host h-24 rounded-t-btn border-b-2 border-edge bg-linear-[115deg] from-accent from-55% to-primary to-55% sm:h-32">
+                <div className={cx('cos-banner-host rounded-t-btn border-b-2 border-edge bg-linear-[115deg] from-accent from-55% to-primary to-55%', equipped.banner ? 'aspect-[4/1]' : 'h-24 sm:h-32')}>
                     {equipped.banner && <Banner id={equipped.banner} className="cos-banner-bg" />}
                     {(leagues != null || titles != null) && (
                         <div className="flex justify-end p-3">
@@ -407,8 +405,7 @@ export default function User() {
                             </div>
                         )}
                         <div className="flex min-h-5 items-center gap-2 text-[13px] text-ink-soft">
-                            <CosmeticTitle userId={user?.id} />
-                            {!equipped.title && <span>{isAdmin ? 'Administrador' : 'Jugador'}</span>}
+                            <span>{isAdmin ? 'Administrador' : 'Jugador'}</span>
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

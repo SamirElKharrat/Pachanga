@@ -62,14 +62,14 @@ export default function ProfileCards() {
                         extra={<Text tone="soft" size="xs">{hand.length} {hand.length === 1 ? 'carta' : 'cartas'}</Text>}
                     >
                         <p className="cards-note m-0 mb-4">
-                            Puedes jugar {perRound} cartas por jornada (el Chivato aparte) y cada una, una vez por jornada.
-                            {free && <> Tu <b>{free.info.label}</b> gratis es de la jornada {free.info.round?.order ?? '?'}: si no la juegas ahí, caduca.</>}
+                            Puedes jugar {perRound} cartas de puntos por jornada (las que no dan puntos van aparte) y cada una, una vez por jornada.
+                            {free && <> Tu carta gratis, <b>{free.info.label}</b>, es de la jornada {free.info.round?.order ?? '?'}: si no la juegas ahí, caduca.</>}
                         </p>
 
                         {slots.length === 0 ? (
                             <Text tone="soft" size="sm">Sin cartas. Envía una jornada completa para ganar una, o cómpralas en la tienda.</Text>
                         ) : (
-                            <div className="grid grid-cols-3 gap-3 sm:grid-cols-[repeat(auto-fill,160px)] sm:gap-4">
+                            <div className="cards-grid">
                                 {slots.map(s => (
                                     <CardFace
                                         key={s.id}
@@ -97,11 +97,11 @@ export default function ProfileCards() {
                                                     <b>{p.card.label}{p.status === 'annulled' ? ' · anulada' : ''}</b>
                                                     <small>
                                                         {p.round_order ? `Jornada ${p.round_order}` : ''}
-                                                        {p.target ? ` · a ${p.target.username}` : ''}
+                                                        {p.target ? ` · ${p.key === 'alianza' ? 'con' : 'a'} ${p.target.username}` : ''}
                                                     </small>
                                                 </div>
                                                 <div className="play-row-side">
-                                                    {p.key !== 'chivato' && <span className={`play-effect ${e.cls}`}>{e.text}</span>}
+                                                    {e && <span className={`play-effect ${e.cls}`}>{e.text}</span>}
                                                 </div>
                                             </div>
                                         );

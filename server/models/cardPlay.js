@@ -46,20 +46,28 @@ const CardPlay = sequelize.define('CardPlay', {
         type: DataTypes.STRING(16),
         allowNull: false
     },
-    // El partido al que se aplica (Doble, Doble Dorada, Gafe, Chivato). Vacío en el
-    // Escudo, que es de toda la jornada.
+    // El partido al que se aplica. Vacío en las de toda la jornada y en el Combo.
     match_id: {
         type: DataTypes.INTEGER,
         allowNull: true,
         references: { model: 'Match', key: 'id' },
         onDelete: 'CASCADE'
     },
-    // El rival, en los castigos (Gafe).
+    // El rival (Gafe) o el compañero (Alianza).
     target_user_id: {
         type: DataTypes.INTEGER,
         allowNull: true,
         references: { model: 'User', key: 'id' },
         onDelete: 'CASCADE'
+    },
+    // Lo que eligió quien la juega, si no cabe en lo anterior (utils/cards.js, playCard):
+    //   Hincha          { team_id }
+    //   Combo           { match_ids: [a, b, c] }
+    //   Segunda opinión { winner, score }
+    //   Prismáticos     { top }: lo que vio
+    data: {
+        type: DataTypes.JSONB,
+        allowNull: true
     },
     //   active     cuenta
     //   annulled   anulada por el admin: no cuenta

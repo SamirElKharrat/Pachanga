@@ -38,8 +38,8 @@ exports.getHand = async (req, res) => {
 /**
  * Jugar una carta de la mano.
  *
- * POST /cards/play { user_card_id, match_id?, round_id?, target_user_id? }
- * → { play, share? } (share solo con el Chivato: el reparto de votos del partido)
+ * POST /cards/play { user_card_id, match_id?, round_id?, target_user_id?, match_ids?, team_id?, winner?, score? }
+ * → { play } (lo que pide cada carta: utils/cards.js, CARDS)
  */
 exports.play = async (req, res) => {
     try {
@@ -51,6 +51,10 @@ exports.play = async (req, res) => {
             matchId: req.body.match_id ? Number(req.body.match_id) : null,
             roundId: req.body.round_id ? Number(req.body.round_id) : null,
             targetUserId: req.body.target_user_id ? Number(req.body.target_user_id) : null,
+            matchIds: Array.isArray(req.body.match_ids) ? req.body.match_ids : null,
+            teamId: req.body.team_id,
+            winner: req.body.winner,
+            score: req.body.score,
         });
         res.status(201).json(out);
     } catch (error) {

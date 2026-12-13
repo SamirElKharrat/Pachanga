@@ -7,11 +7,11 @@
    también con el tema claro. */
 
 .gn {
-  --gn-tone: var(--pg-rar-raro); --gn-title: var(--pg-ink);
+  --gn-title: var(--pg-ink);
   background: color-mix(in srgb, var(--pg-fallo) 12%, var(--pg-canvas));
 }
-.gn.k-hit { --gn-tone: var(--pg-fallo); --gn-title: var(--pg-fallo); }
-.gn.k-miss { --gn-tone: var(--pg-success); --gn-title: var(--pg-success); }
+.gn.k-hit { --gn-title: var(--pg-fallo); }
+.gn.k-miss { --gn-title: var(--pg-success); }
 
 /* ── La señal perdida ── */
 .gn-noise, .gn-scan { position: absolute; inset: 0; pointer-events: none; }
@@ -28,35 +28,18 @@
 .gn-scan { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--pg-canvas) 45%, transparent) 0 2px, transparent 2px 5px); }
 
 /* ── La carta ── */
-.gn-card {
-  position: relative; overflow: hidden;
-  width: 160px; height: 222px;
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 16px 10px 14px;
-  border: 2px solid var(--pg-edge); border-radius: 14px;
-  background: var(--pg-card);
-  box-shadow: 7px 7px 0 var(--gn-tone);
-}
-.k-hit .gn-card { border-color: var(--pg-fallo); }
-
-.gn-emb {
-  display: grid; place-items: center;
-  width: 72px; height: 72px; margin-top: 10px;
-  border: 2px solid currentColor; border-radius: 50%;
-  color: var(--gn-tone);
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-.k-pending .gn-emb { color: var(--pg-ink-soft); }
-.gn-emb svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gn-card { position: relative; width: 176px; }
+/* El tinte y las grietas, encima y recortados a la carta */
+.gn-marks { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; pointer-events: none; }
 
 .gn-tint { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
-.k-hit .gn-tint { opacity: 1; background: color-mix(in srgb, var(--pg-fallo) 16%, transparent); }
+.k-hit .gn-tint { opacity: 1; background: color-mix(in srgb, #ff3b30 30%, transparent); }
 .k-miss .gn-tint { background: linear-gradient(115deg, transparent 30%, color-mix(in srgb, var(--pg-success) 40%, transparent) 50%, transparent 70%); }
 
 .gn-crack { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.gn-crack path { fill: none; stroke: var(--pg-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 160; stroke-dashoffset: 0; }
-.k-hit .gn-crack path { stroke: var(--pg-fallo); }
-.k-miss .gn-crack path { stroke: var(--pg-success); stroke-dashoffset: 160; opacity: 0; }
+.gn-crack path { fill: none; stroke: #17151f; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 160; stroke-dashoffset: 0; }
+.k-hit .gn-crack path { stroke: #b3121d; }
+.k-miss .gn-crack path { stroke: #17151f; stroke-dashoffset: 160; opacity: 0; }
 .gn-crack path:nth-child(2) { --d: 0.08s; }
 .gn-crack path:nth-child(3) { --d: 0.14s; }
 .gn-crack path:nth-child(4) { --d: 0.2s; }
@@ -69,7 +52,6 @@
   .k-miss .gn-card { animation: gn-drop 0.5s cubic-bezier(0.2, 1.4, 0.5, 1) both, gn-shake 0.35s 0.75s, gn-bounce 0.45s 1.2s; }
   .gn-crack path { animation: gn-draw 0.35s calc(0.78s + var(--d, 0s)) ease-out both; }
   .k-miss .gn-crack path { animation: gn-heal 0.85s calc(0.78s + var(--d, 0s)) ease-in-out both; }
-  .gn-emb { animation: gn-emb 0.4s 1.05s both; }
   .k-hit .gn-tint { animation: gn-fade 0.4s 1s both; }
   .k-miss .gn-tint { animation: gn-sweep 0.7s 1.3s ease-out both; }
   .gn-msg { animation: gn-up 0.45s 1.2s ease-out both; }
@@ -83,5 +65,4 @@
 @keyframes gn-bounce { 0%, 100% { transform: none; } 40% { transform: scale(1.06); } }
 @keyframes gn-draw { from { stroke-dashoffset: 160; } to { stroke-dashoffset: 0; } }
 @keyframes gn-heal { 0% { stroke-dashoffset: 160; opacity: 1; } 35%, 55% { stroke-dashoffset: 120; opacity: 1; } 100% { stroke-dashoffset: 160; opacity: 0; } }
-@keyframes gn-emb { from { color: var(--pg-rar-raro); } }
 @keyframes gn-sweep { from { opacity: 1; transform: translateX(-100%); } to { opacity: 1; transform: translateX(100%); } }

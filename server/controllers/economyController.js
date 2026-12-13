@@ -16,7 +16,7 @@ const { CARDS } = require('../utils/cards');
  */
 const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 
-const RARITY_LABEL = { comun: 'Común', poco: 'Poco común', raro: 'Raro', epico: 'Épico', leg: 'Legendario' };
+const RARITY_LABEL = { comun: 'Común', poco: 'Infrecuente', raro: 'Raro', epico: 'Épico', leg: 'Legendario' };
 
 exports.getEconomy = async (req, res) => {
     try {

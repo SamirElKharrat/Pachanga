@@ -14,8 +14,8 @@ const coins = require('./coins');
  * Duelos (fase 6 de cartas y cofres): retas a alguien de tu liga para una jornada y
  * quien haga más puntos en ella se lleva lo apostado.
  *
- * - Se apuestan PUNTOS de liga (1, 2 o 3: pasan del que pierde al que gana, así que
- *   el total de la liga no crece) o PACHANGUITAS (5, 10 o 20 cada uno: el ganador se
+ * - Se apuestan PUNTOS de liga (1, 3 o 5: pasan del que pierde al que gana, así que
+ *   el total de la liga no crece) o PACHANGUITAS (5, 10 o 15 cada uno: el ganador se
  *   lleva el bote). Lo elige quien reta.
  * - Un duelo por persona y jornada, contando los que esperan respuesta.
  * - Se reta y se acepta hasta que empieza el primer partido de la jornada. Si empieza
@@ -33,7 +33,7 @@ class DuelError extends Error {
     constructor(status, message) { super(message); this.status = status; }
 }
 
-const STAKES = Object.freeze({ points: [1, 2, 3], coins: [5, 10, 20] });
+const STAKES = Object.freeze({ points: [1, 3, 5], coins: [5, 10, 15] });
 const ACTIVE = ['pending', 'accepted', 'resolved'];
 const LOCK_DUEL = 7036;
 

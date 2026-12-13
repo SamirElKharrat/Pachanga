@@ -1,7 +1,7 @@
 /**
  * Publica el reglamento de cartas, pachanguitas y cofres en Normas (categoría «cartas»)
  * y las novedades de la versión 1.5. Fases 5 y 6 de cartas y cofres (la 6 trae
- * duelos, Robo, Espejo, el escaparate semanal y la carta del partido).
+ * duelos, Espejo, el escaparate semanal y la carta del partido).
  *
  * Se puede lanzar varias veces: si una norma (mismo año, categoría y título) o una
  * novedad (misma versión y texto) ya está, la actualiza en vez de duplicarla.
@@ -19,7 +19,7 @@ const Rule = require('../models/rule');
 const Changelog = require('../models/changelog');
 const { COIN_CAP } = require('../utils/coins');
 const { REWARDS } = require('../utils/coinRewards');
-const { EFFECTS_PER_ROUND, DOBLE_CAP, GAFE_POINTS, ROBO_POINTS, CARDS } = require('../utils/cards');
+const { EFFECTS_PER_ROUND, HUCHA_COINS, FREE_POOL, CARDS } = require('../utils/cards');
 const { STAKES } = require('../utils/duels');
 const shop = require('../utils/shop');
 const chests = require('../utils/chests');
@@ -34,7 +34,17 @@ const VERSION = '1.5';
 
 const priceOf = (id) => shop.itemOf(id).price;
 const pct = (bp) => String(bp / 100).replace('.', ',');
-const odds = chests.TABLE.map(r => `- ${{ comun: 'Común', poco: 'Poco común', raro: 'Raro', epico: 'Épico', leg: 'Legendario' }[r.rarity]}: ${pct(r.bp)} %`).join('\n');
+const odds = chests.TABLE.map(r => `- ${{ comun: 'Común', poco: 'Infrecuente', raro: 'Raro', epico: 'Épico', leg: 'Legendario' }[r.rarity]}: ${pct(r.bp)} %`).join('\n');
+
+/** «a, b y c» */
+const list = (items) => items.join(', ').replace(/, ([^,]*)$/, ' y $1');
+const cardItems = shop.ITEMS.filter(i => i.kind === 'card');
+const cardsOf = (rarity) => Object.keys(CARDS).filter(k => CARDS[k].rarity === rarity);
+/** Las cartas de una rareza, una por línea, con su texto y lo que cuestan. */
+const cardLines = (rarity) => cardsOf(rarity).map(k => {
+    const item = cardItems.find(i => i.card === k);
+    return `- ${CARDS[k].label}: ${CARDS[k].description.replace(/ No cuenta para las 2 de la jornada\.| ni cuenta para las 2 de la jornada/, '')} ${item ? `(${item.price})` : '(solo en cofres)'}`;
+}).join('\n');
 
 /** Las normas, en el orden en que se leen. */
 const RULES = [
@@ -42,7 +52,7 @@ const RULES = [
         title: 'Cartas, pachanguitas y cofres: qué es esto',
         content: `En las ligas que lo tengan activado, además de predecir se juega con cartas que suman o quitan puntos, pachanguitas que se ganan jugando y una tienda con cosméticos y cofres.
 
-Lo que hace ganar una liga sigue siendo predecir bien: las cartas tienen topes para que ni el que gasta ni el que ahorra tenga ventaja, y la carta más fuerte (la Doble) no se vende.
+Lo que hace ganar una liga sigue siendo predecir bien: las cartas tienen topes para que ni el que gasta ni el que ahorra tenga ventaja, y las cartas que más puntos dan no se venden: solo salen en los cofres.
 
 Las pachanguitas nunca se compran con dinero real ni se cambian por puntos.`,
     },
@@ -63,44 +73,53 @@ Valen en todas las ligas y puedes tener hasta ${COIN_CAP}: lo que ganes con el t
         title: 'Cartas y carta gratis',
         content: `Cada carta es de una liga y caduca cuando la liga acaba. No hay límite de cartas: puedes guardar todas las que compres o te salgan en los cofres.
 
-Cada vez que envías una jornada completa recibes una carta gratis al azar: Escudo, Gafe o Doble. Solo vale en esa jornada: si no la juegas, caduca.
+Cada vez que envías una jornada completa recibes una carta gratis al azar: ${list(FREE_POOL.map(k => CARDS[k].label)).replace(/ y ([^y]*)$/, ' o $1')}. Solo vale en esa jornada: si no la juegas, caduca.
 
 También se consiguen en la tienda y en los cofres.`,
     },
     {
         title: 'Jugar una carta',
-        content: `Puedes jugar hasta ${EFFECTS_PER_ROUND} cartas por jornada, y cada carta una sola vez por jornada (la Doble y la Doble Dorada cuentan como la misma). El Chivato y el Espejo van aparte: uno de cada por jornada.
+        content: `Puedes jugar hasta ${EFFECTS_PER_ROUND} cartas de puntos por jornada, y cada carta una sola vez por jornada. Las que no dan puntos (${list(Object.values(CARDS).filter(c => !c.limited).map(c => c.label))}) van aparte: una de cada por jornada.
 
-- Se juega hasta que empieza su partido. El Escudo, el Robo y el Espejo, que valen para toda la jornada, hasta que empieza el primero.
+- Se juega hasta que empieza su partido. Las que valen para toda la jornada, hasta que empieza el primero; el Combo, hasta que empieza el primero de sus tres.
 - Una carta jugada no se puede retirar: piénsatelo antes.
 - Nadie ve tu carta hasta que empieza su partido (o la jornada).
 - Los puntos de las cartas se recalculan solos si se corrige un resultado.`,
     },
     {
         title: 'Qué hace cada carta',
-        content: `- ${CARDS.escudo.label}: tu primer partido no perfecto de la jornada no suma, pero tampoco rompe el pleno.
-- ${CARDS.gafe.label}: eliges rival y partido; si falla el ganador (o no lo votó), pierde ${GAFE_POINTS} puntos.
-- ${CARDS.doble.label}: los puntos base y de marcador de un partido se suman dos veces, hasta +${DOBLE_CAP}. No dobla el pleno ni el favorito.
-- ${CARDS.dorada.label}: como la Doble, sin tope y doblando también el pleno. Solo sale en los cofres.
-- ${CARDS.robo.label}: eliges rival; si haces más puntos que él en la jornada (sin contar cartas), le quitas ${ROBO_POINTS} y te lo quedas. Se decide cuando la jornada tiene todos sus resultados.
-- ${CARDS.espejo.label}: si te echan un Gafe o un Robo esta jornada, rebota a quien te lo echó: a ti no te hace nada y se le aplica a él (el Gafe, en el mismo partido: pierde ${GAFE_POINTS} si él falló el ganador). No cuenta para las ${EFFECTS_PER_ROUND} de la jornada.
-- ${CARDS.chivato.label}: ves el % de votos de un partido antes de votarlo. No da puntos.
+        content: `Entre paréntesis, lo que cuestan en la tienda.
 
-Cada jugador recibe como mucho un castigo (Gafe o Robo, también uno rebotado) por jornada, y un castigo nunca deja su jornada por debajo de 0 puntos. Si te echan el Gafe, te sale un aviso al entrar.`,
+Comunes:
+${cardLines('comun')}
+
+Infrecuentes:
+${cardLines('poco')}
+
+Raras:
+${cardLines('raro')}
+
+Épicas:
+${cardLines('epico')}
+
+Legendarias:
+${cardLines('leg')}
+
+Cada jugador recibe como mucho un Gafe (también uno rebotado) y está como mucho en una Alianza por jornada. Ni el Gafe ni el Todo o nada dejan una jornada por debajo de 0 puntos. Si te echan el Gafe, te sale un aviso al entrar. La Hucha paga sus ${HUCHA_COINS} pachanguitas cuando la jornada está resuelta y si la votaste entera.`,
     },
     {
         title: 'Tienda',
         content: `Con pachanguitas puedes comprar:
 
-- Cartas para una liga: Escudo (${priceOf('card_escudo')}), Gafe (${priceOf('card_gafe')}), Robo (${priceOf('card_robo')}), Espejo (${priceOf('card_espejo')}) y Chivato (${priceOf('card_chivato')}). La Doble no se vende.
+- Cartas para una liga, de ${Math.min(...cardItems.map(i => i.price))} a ${Math.max(...cardItems.map(i => i.price))}: todas menos ${list(Object.keys(CARDS).filter(k => !cardItems.some(i => i.card === k)).map(k => CARDS[k].label))}, que solo salen en los cofres.
 - Marcos de avatar y colores de nombre (${priceOf('frame_baron')}; los animados, Arcoíris y Flame, ${priceOf('frame_flame')}).
-- Títulos (${priceOf('title_rey_bo5')}) y banners animados (${priceOf('banner_baron')}).
+- Banners animados (${priceOf('banner_poros')}).
 
 Los cosméticos son para siempre y se ven en el menú, la clasificación, el Hall of Flame y tu perfil. Se ponen y se quitan desde tu inventario.
 
 Escaparate de la semana: cada lunes salen 4 artículos al azar de la tienda (una carta y tres cosméticos), todos rebajados, cada uno con su descuento (del 15 al 40 %).
 
-Carta del partido: cada partido de hoy de tus ligas con cartas trae una carta barata (Gafe a ${shop.MATCH_CARD_PRICE.gafe} o Chivato a ${shop.MATCH_CARD_PRICE.chivato}) que solo vale en ese partido. Se compra hasta que empieza, una por partido, y caduca si no la juegas.`,
+Carta del partido: cada partido de hoy de tus ligas con cartas trae una carta barata (Gafe a ${shop.MATCH_CARD_PRICE.gafe} o Prismáticos a ${shop.MATCH_CARD_PRICE.prismaticos}) que solo vale en ese partido. Se compra hasta que empieza, una por partido, y caduca si no la juegas.`,
     },
     {
         title: 'Cofres',
@@ -133,12 +152,13 @@ Los precios, lo que se gana y las cartas solo se cambian entre ligas, nunca a mi
 const CHANGES = [
     'Cartas: en las ligas que lo tengan activado, cartas que suman o quitan puntos. Hasta 2 por jornada, y una carta gratis por cada jornada completa.',
     'Pachanguitas: se ganan jugando y se ven en el menú y en tu perfil.',
-    'Tienda: cartas, marcos de avatar, colores de nombre, títulos y banners animados.',
+    'Tienda: cartas, marcos de avatar, colores de nombre y banners animados.',
     'Cofres de competición, con las probabilidades a la vista y garantía de premio raro.',
     'Perfil nuevo: cabecera de jugador, inventario y cambio de nombre y foto desde la propia cabecera.',
     'Aviso a pantalla completa cuando alguien te echa el Gafe.',
     'Duelos: reta a alguien de tu liga para una jornada y apostad puntos o pachanguitas.',
-    'Cartas nuevas: Robo (le quitas 1 a tu rival si le ganas la jornada) y Espejo (te devuelve los castigos).',
+    '22 cartas con dibujo propio, de comunes a legendarias: Gafe, Espejo, Combo, Alianza, Comodín, Todo o nada…',
+    'Cofre nuevo, con su apertura, y nueve banners dibujados para tu perfil.',
     'Tienda: escaparate semanal con cuatro artículos rebajados y la carta del partido de cada día.',
     'Reglamento de cartas, pachanguitas y cofres en Normas.',
 ];
@@ -157,6 +177,10 @@ async function main() {
 
     console.log(`\nNovedades de la versión ${VERSION}:`);
     const date = new Date();
+    // Los títulos y unas cuantas cartas se retiraron antes de publicar: la novedad ya publicada se corrige en vez de repetirse.
+    const stale = 'Tienda: cartas, marcos de avatar, colores de nombre, títulos y banners animados.';
+    if (!DRY) await Changelog.update({ text: CHANGES[2] }, { where: { version: VERSION, text: stale } });
+    if (!DRY) await Changelog.destroy({ where: { version: VERSION, text: 'Cartas nuevas: Robo (le quitas 1 a tu rival si le ganas la jornada) y Espejo (te devuelve los castigos).' } });
     for (const text of CHANGES) {
         const existing = await Changelog.findOne({ where: { version: VERSION, text } });
         console.log(`  ${existing ? 'ya está   ' : 'crear     '}  ${text}`);

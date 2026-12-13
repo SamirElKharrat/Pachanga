@@ -6,9 +6,10 @@ const Question = require('../models/question');
 const QuestionAnswer = require('../models/questionAnswer');
 const PlayerWeekStat = require('../models/playerWeekStat');
 const CoinTransaction = require('../models/coinTransaction');
+const CardPlay = require('../models/cardPlay');
 const { describeRounds } = require('./rounds');
 const coins = require('./coins');
-const { grantFreeCard } = require('./cards');
+const { grantFreeCard, halvesOf, HUCHA_COINS } = require('./cards');
 
 /**
  * Cuándo se ganan monedas. Lo que valen las cosas está aquí y en ningún otro sitio.
@@ -169,13 +170,14 @@ async function onAnswersSaved(userId, questionIds) {
 }
 
 /**
- * Pleno y mitad de abajo de una jornada, recalculados por diferencia. Lo llama el
+ * Pleno, mitad de abajo y Hucha de una jornada, recalculados por diferencia. Lo llama el
  * agregador cada vez que puntúa una jornada (statsAggregator.applyWeekPoints).
  *
  *   pleno         a quien hizo al menos un pleno en la jornada
  *   mitad abajo   con la jornada resuelta, a quien la jugó entera y quedó por debajo
  *                 de la mediana de puntos de los que también la jugaron entera.
  *                 Por debajo y no «en la mitad»: así los empates no dependen del orden.
+ *   hucha         a quien jugó esa carta y quedó en la otra mitad
  *
  * @param {number} leagueId
  * @param {number} week - El orden de la jornada.
@@ -188,23 +190,20 @@ async function syncWeek(leagueId, week) {
     if (!round) return [];
 
     const rows = await PlayerWeekStat.findAll({ where: { league_id: leagueId, week: round.order } });
-    const complete = rows.filter(r => r.matches_available > 0 && r.predictions >= r.matches_available);
-    const sorted = complete.map(r => r.points).sort((a, b) => a - b);
-    const median = sorted.length
-        ? (sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2)
-        : null;
-    const settled = round.status === 'settled';
+    const halves = round.status === 'settled' ? halvesOf(rows) : {};
+    // Quien jugó la Hucha esta jornada (utils/cards.js).
+    const huchas = new Set((await CardPlay.findAll({ where: { round_id: round.id, card: 'hucha', status: 'active' }, attributes: ['user_id'] })).map(p => p.user_id));
     const note = `${nameOf(league)} · ${round.label}`;
 
     const out = [];
     for (const row of rows) {
         const key = (reason) => ({ userId: row.user_id, reason, refType: 'round', refId: round.id });
         const pleno = await coins.reconcile(key('pleno'), row.plenos > 0, { amount: REWARDS.pleno, leagueId, note });
-        const isComplete = complete.includes(row);
-        const low = settled && isComplete && complete.length >= 2 && row.points < median;
-        const bottom = await coins.reconcile(key('bottom_half'), low, { amount: REWARDS.bottom_half, leagueId, note });
+        const bottom = await coins.reconcile(key('bottom_half'), halves[row.user_id] === 'bottom', { amount: REWARDS.bottom_half, leagueId, note });
         if (pleno) out.push(pleno);
         if (bottom) out.push(bottom);
+        const hucha = await coins.reconcile(key('hucha'), huchas.has(row.user_id) && halves[row.user_id] === 'top', { amount: HUCHA_COINS, leagueId, note });
+        if (hucha) out.push(hucha);
     }
     return out;
 }

@@ -5,7 +5,7 @@ import { useHomeData } from '../../hooks/useHomeData';
 import { useTheme as useAppTheme } from '../../context/ThemeContext';
 import { Avatar, Button, Card, Empty, Modal, Skeleton, SkeletonBlock, Tag, Tooltip, cx } from '../ui';
 import WinnerCelebration from '../atoms/WinnerCelebration';
-import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../atoms/cosmetics/Cosmetic';
+import { CosmeticFrame, CosmeticName } from '../atoms/cosmetics/Cosmetic';
 import { BannerBackground } from '../atoms/cosmetics/Banner';
 import LeagueBar from '../atoms/LeagueBar';
 import { defaultRound } from '../../utils/rounds';
@@ -601,7 +601,6 @@ function Home() {
                                                     <CosmeticName userId={item.User.id}>{item.User.username}</CosmeticName>{' '}
                                                     {isCurrent && <span className="text-[11px] font-bold text-primary-ink">(Tú)</span>}
                                                 </span>
-                                                <CosmeticTitle userId={item.User.id} />
                                                 {favTeam && (
                                                     <Tooltip title={favTeam.name}>
                                                         <img

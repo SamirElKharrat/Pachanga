@@ -25,11 +25,13 @@ const cards = require('./cards');
  *   carta barata que solo vale para ese partido y se compra hasta que empieza. Una
  *   por partido.
  *
- * - Las cartas son de una liga (la que elijas al comprar) y caducan con ella. La
- *   Doble y la Doble Dorada NO se venden: salen en la carta gratis o en los cofres.
- *   Venderlas desequilibraba las ligas (fase 0, simulación).
+ * - Las cartas son de una liga (la que elijas al comprar) y caducan con ella. Las que
+ *   más puntos dan (Comodín, Combo, Jornada redonda y Todo o nada) NO se venden: salen
+ *   en los cofres. Venderlas desequilibraría las ligas.
  * - Los cosméticos son para siempre y valen en toda la web: marcos de avatar,
- *   colores de nombre y títulos. Uno de cada tipo puesto como mucho.
+ *   colores de nombre y banners. Uno de cada tipo puesto como mucho. Los títulos se
+ *   retiraron en la 1.5: quien los compró conserva su fila en UserCosmetic, pero no se
+ *   venden ni se enseñan.
  *
  * Comprar coge el candado de las monedas del usuario y, si es una carta, después el
  * de su mano: siempre en ese orden, así que dos compras a la vez esperan su turno y
@@ -47,7 +49,6 @@ class ShopError extends Error {
 const SLOTS = Object.freeze({
     frame: 'Marco de avatar',
     color: 'Color de nombre',
-    title: 'Título',
     banner: 'Banner',
 });
 
@@ -57,10 +58,23 @@ const SLOTS = Object.freeze({
  */
 const ITEMS = Object.freeze([
     // Cartas (de una liga)
+    { id: 'card_calentamiento', kind: 'card', card: 'calentamiento', price: 8 },
+    { id: 'card_broche', kind: 'card', card: 'broche', price: 8 },
+    { id: 'card_contracorriente', kind: 'card', card: 'contracorriente', price: 10 },
+    { id: 'card_red', kind: 'card', card: 'red', price: 8 },
+    { id: 'card_empollon', kind: 'card', card: 'empollon', price: 8 },
+    { id: 'card_prismaticos', kind: 'card', card: 'prismaticos', price: 6 },
+    { id: 'card_hucha', kind: 'card', card: 'hucha', price: 6 },
+    { id: 'card_racha', kind: 'card', card: 'racha', price: 8 },
+    { id: 'card_desempate', kind: 'card', card: 'desempate', price: 6 },
+    { id: 'card_amuleto', kind: 'card', card: 'amuleto', price: 6 },
+    { id: 'card_hincha', kind: 'card', card: 'hincha', price: 15 },
+    { id: 'card_remontada', kind: 'card', card: 'remontada', price: 12 },
+    { id: 'card_segunda', kind: 'card', card: 'segunda', price: 12 },
+    { id: 'card_candado', kind: 'card', card: 'candado', price: 12 },
     { id: 'card_escudo', kind: 'card', card: 'escudo', price: 15 },
     { id: 'card_gafe', kind: 'card', card: 'gafe', price: 15 },
-    { id: 'card_chivato', kind: 'card', card: 'chivato', price: 8 },
-    { id: 'card_robo', kind: 'card', card: 'robo', price: 15 },
+    { id: 'card_alianza', kind: 'card', card: 'alianza', price: 20 },
     { id: 'card_espejo', kind: 'card', card: 'espejo', price: 18 },
 
     // Marcos de avatar
@@ -81,38 +95,18 @@ const ITEMS = Object.freeze([
     { id: 'color_arcoiris', kind: 'color', label: 'Arcoíris', price: 50 },
     { id: 'color_flame', kind: 'color', label: 'Flame', price: 50 },
 
-    // Títulos
-    { id: 'title_rey_bo5', kind: 'title', label: 'Rey del BO5', price: 30 },
-    { id: 'title_lo_vi_venir', kind: 'title', label: 'Lo vi venir', price: 30 },
-    { id: 'title_analista', kind: 'title', label: 'Analista de sofá', price: 30 },
-    { id: 'title_gafe', kind: 'title', label: 'Gafe profesional', price: 30 },
-    { id: 'title_pleno', kind: 'title', label: 'Pleno o nada', price: 30 },
-    { id: 'title_underdog', kind: 'title', label: 'Fan del underdog', price: 30 },
-
-    // Títulos de temporada: solo se venden la semana que salen en el escaparate.
-    { id: 'title_remontada', kind: 'title', label: 'Rey de la remontada', price: 35 },
-    { id: 'title_robabarones', kind: 'title', label: 'Robabarones', price: 35 },
-    { id: 'title_moneda_al_aire', kind: 'title', label: 'Moneda al aire', price: 35 },
-    { id: 'title_genio_draft', kind: 'title', label: 'Genio del draft', price: 35 },
-    { id: 'title_tilt', kind: 'title', label: 'Tilt controlado', price: 35 },
-    { id: 'title_macro', kind: 'title', label: 'Cerebro macro', price: 35 },
-    { id: 'title_profeta', kind: 'title', label: 'Profeta del 3-0', price: 35 },
-    { id: 'title_casi', kind: 'title', label: 'Casi pleno', price: 35 },
-
     // Banners: fondo animado de la cabecera del perfil, de tu tarjeta del menú y de
-    // tu fila en la clasificación. Dibujados con CSS (sin imágenes de Riot).
-    { id: 'banner_baron', kind: 'banner', label: 'Foso del Barón', price: 30 },
-    { id: 'banner_infernal', kind: 'banner', label: 'Alma infernal', price: 30 },
-    { id: 'banner_hextech', kind: 'banner', label: 'Hextech', price: 30 },
-    { id: 'banner_nexo', kind: 'banner', label: 'El Nexo', price: 30 },
-    { id: 'banner_escenario', kind: 'banner', label: 'Escenario de Worlds', price: 30 },
-    { id: 'banner_confeti', kind: 'banner', label: 'Confeti de campeón', price: 30 },
-    { id: 'banner_freljord', kind: 'banner', label: 'Freljord', price: 30 },
-    { id: 'banner_shurima', kind: 'banner', label: 'Shurima', price: 30 },
-    { id: 'banner_zaun', kind: 'banner', label: 'Zaun', price: 30 },
-    { id: 'banner_piltover', kind: 'banner', label: 'Piltover', price: 30 },
-    { id: 'banner_ionia', kind: 'banner', label: 'Ionia', price: 30 },
-    { id: 'banner_sombra', kind: 'banner', label: 'Islas de la Sombra', price: 30 },
+    // tu fila en la clasificación. Dibujos propios en SVG (sin imágenes
+    // de Riot): client/src/components/atoms/cosmetics/banners.js.
+    { id: 'banner_aguasturbias', kind: 'banner', label: 'Aguasturbias', price: 30 },
+    { id: 'banner_verbena', kind: 'banner', label: 'Verbena', price: 30 },
+    { id: 'banner_targon', kind: 'banner', label: 'Monte Targón', price: 30 },
+    { id: 'banner_noche', kind: 'banner', label: 'Noche de partido', price: 30 },
+    { id: 'banner_gradas', kind: 'banner', label: 'Gradas llenas', price: 30 },
+    { id: 'banner_poros', kind: 'banner', label: 'Poros', price: 30 },
+    { id: 'banner_album', kind: 'banner', label: 'Álbum de pegatinas', price: 30 },
+    { id: 'banner_comic', kind: 'banner', label: 'Cómic', price: 30 },
+    { id: 'banner_base', kind: 'banner', label: 'Vuelta a base', price: 30 },
 ]);
 
 const itemOf = (id) => ITEMS.find(i => i.id === id) || null;
@@ -122,7 +116,7 @@ const itemOf = (id) => ITEMS.find(i => i.id === id) || null;
 /** Cuántos artículos salen en el escaparate y los descuentos posibles (en %). */
 const SHOWCASE_SIZE = 4;
 const DISCOUNTS = Object.freeze([15, 20, 25, 30, 35, 40]);
-const MATCH_CARD_PRICE = Object.freeze({ gafe: 10, chivato: 5 });
+const MATCH_CARD_PRICE = Object.freeze({ gafe: 10, prismaticos: 4 });
 
 /** La fecha de hoy en Madrid, 'AAAA-MM-DD'. */
 const madridDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(now);
@@ -165,7 +159,7 @@ function showcase(now = new Date()) {
     };
     const cardsForSale = ITEMS.filter(i => i.kind === 'card');
     const cosmetics = ITEMS.filter(i => i.kind !== 'card');
-    // Un cosmético de cada tipo primero (marco, color, título, banner) y luego al azar
+    // Un cosmético de cada tipo primero (marco, color, banner) y luego al azar
     const kinds = take([...new Set(cosmetics.map(i => i.kind))], SHOWCASE_SIZE - 1);
     const looks = kinds.map(k => take(cosmetics.filter(i => i.kind === k), 1)[0]);
     const picked = [...take(cardsForSale, 1), ...looks];
@@ -224,7 +218,6 @@ async function shopFor(userId) {
         balance,
         cap: coins.COIN_CAP,
         slots: SLOTS,
-        // Los de temporada que no están esta semana no se enseñan.
         items: ITEMS.map(i => itemInfo(i, now)),
         showcase: { week: week.week, daysLeft: week.daysLeft, items: week.items.map(s => ({ ...itemInfo(itemOf(s.id), now), deal: s.deal, discount: s.discount })) },
         matchCards: await matchOffers(userId, leagues, now),
@@ -293,7 +286,7 @@ async function buy({ userId, itemId, leagueId }) {
 // ── Carta del partido ──────────────────────────────────────────────────────────
 
 /** Qué carta trae un partido: siempre la misma para el mismo partido. */
-const matchCardOf = (matchId) => (seeded(`partido:${matchId}`)(2) === 0 ? 'gafe' : 'chivato');
+const matchCardOf = (matchId) => (seeded(`partido:${matchId}`)(2) === 0 ? 'gafe' : 'prismaticos');
 
 const startedMatch = (m, resolved, now) => m.status !== 'scheduled' || new Date(m.date) <= now || resolved.has(m.id);
 
@@ -370,7 +363,7 @@ async function buyMatchCard({ userId, matchId }) {
  * @param {Object} p
  * @param {number} p.userId
  * @param {string} [p.itemId]
- * @param {string} [p.slot] - Para quitar: 'frame', 'color' o 'title'.
+ * @param {string} [p.slot] - Para quitar: 'frame', 'color' o 'banner'.
  */
 async function equip({ userId, itemId, slot }) {
     const item = itemId ? itemOf(itemId) : null;
@@ -392,7 +385,7 @@ async function equip({ userId, itemId, slot }) {
 
 /**
  * Lo que lleva puesto cada jugador, para pintarlo en cualquier sitio de la web:
- * `{ [userId]: { frame, color, title } }`. Son pocos jugadores, así que va entero.
+ * `{ [userId]: { frame, color, banner } }`. Son pocos jugadores, así que va entero.
  */
 async function equippedMap() {
     const rows = await UserCosmetic.findAll({ where: { equipped: true }, attributes: ['user_id', 'item_id'] });
@@ -401,7 +394,7 @@ async function equippedMap() {
         const item = itemOf(r.item_id);
         if (!item) continue;
         if (!map[r.user_id]) map[r.user_id] = {};
-        map[r.user_id][item.kind] = item.kind === 'title' ? { id: item.id, label: item.label } : item.id;
+        map[r.user_id][item.kind] = item.id;
     }
     return map;
 }

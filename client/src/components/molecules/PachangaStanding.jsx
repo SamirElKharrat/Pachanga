@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { API } from '../../services/api';
 import { useTheme as useAppTheme } from '../../context/ThemeContext';
@@ -388,7 +388,7 @@ const PachangaStanding = () => {
                             </span>
                             <Avatar src={getAvatarSrc(player.logo_url)} size={44} className={cx('shrink-0', RANK_BORDER[player.rank])} />
                             <div className="min-w-0 flex-1">
-                                <b className="block truncate text-[15px]">{player.username}</b>
+                                <Link to={`/estadisticas?year=${selectedYear}&tab=cara&b=${player.id}`} title="Ver el cara a cara" className="pg-focus block truncate rounded text-[15px] font-bold text-ink no-underline hover:underline">{player.username}</Link>
                                 {player.breakdown && player.breakdown.length > 0 && (
                                     <div className="mt-1.5 hidden flex-wrap gap-1.5 md:flex">
                                         {player.breakdown.map((item) => (

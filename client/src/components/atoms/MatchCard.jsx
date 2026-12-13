@@ -1,6 +1,9 @@
 import React from 'react';
 import { cx } from '../ui';
 
+/** Donde se ven los partidos en directo. */
+const LIVE_URL = 'https://www.twitch.tv/caedrel';
+
 /**
  * Formats match date into friendly labels like 'HOY', 'MAÑANA' or day/month string.
  *
@@ -62,25 +65,28 @@ function MatchTeam({ team, right = false }) {
  *
  * Vive aparte de NextGames porque también la usa la portada, que no tiene sesión:
  * misma tarjeta, distinto destino al pulsarla. Por eso el `onClick` lo decide
- * quien la pinta.
+ * quien la pinta. Menos en los que se están jugando: esos llevan siempre al directo.
  *
  * @param {Object} props
  * @param {Object} props.match - Partido con `date`, `status` y `Teams`.
  * @param {Function} [props.onClick]
+ * @param {number} [props.tabIndex] - -1 en la copia de la marquesina.
  */
-export default function MatchCard({ match, onClick }) {
+export default function MatchCard({ match, onClick, tabIndex }) {
     const isLive = match.status === 'live';
     const { label, time, soon } = getMatchTimeInfo(match.date);
     const [a, b] = match.Teams || [];
-    const Tag = onClick ? 'button' : 'div';
-    const props = onClick ? { type: 'button', onClick } : {};
+    const Tag = isLive ? 'a' : onClick ? 'button' : 'div';
+    const props = isLive
+        ? { href: LIVE_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Ver en Twitch', tabIndex }
+        : onClick ? { type: 'button', onClick, tabIndex } : {};
 
     return (
         <Tag
             {...props}
             className={cx(
-                'pg-card pg-focus relative flex min-h-[54px] w-[220px] shrink-0 p-0 text-left font-body shadow-hard-sm',
-                onClick && 'pg-card-hover cursor-pointer',
+                'pg-card pg-focus relative flex min-h-[54px] w-[220px] shrink-0 p-0 text-left font-body text-ink no-underline shadow-hard-sm',
+                (isLive || onClick) && 'pg-card-hover cursor-pointer',
             )}
         >
             <span

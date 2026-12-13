@@ -24,6 +24,7 @@ const REASONS = Object.freeze({
     streak: 'Racha de 3 jornadas',
     pleno: 'Pleno',
     bottom_half: 'Mitad de abajo de la jornada',
+    hucha: 'Hucha: mitad de arriba de la jornada',
     admin: 'Ajuste del administrador',
     card_refund: 'Carta que no cabía en la mano',
     shop: 'Compra en la tienda',

@@ -108,8 +108,8 @@ export default function CardsAdmin() {
             title: 'Vale',
             sortValue: p => p.effect,
             render: (_, p) => {
-                if (p.key === 'chivato') return <Text tone="soft">—</Text>;
                 const e = playEffectText(p);
+                if (!e) return <Text tone="soft">—</Text>;
                 return <Text strong tone={EFFECT_TONE[e.cls]} className="whitespace-nowrap tabular-nums">{e.text}</Text>;
             },
         },

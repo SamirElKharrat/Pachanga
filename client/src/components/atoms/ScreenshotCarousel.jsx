@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../ui';
 
 /**
- * Las capturas viven en `public/assets/capturas`: cada una a 1600×820 (`id.webp`) y a la mitad
- * (`id-800.webp`). Para cambiar una, se sustituyen sus dos archivos.
- * Van dentro de `assets` porque vercel.json sirve esa carpeta entera; fuera de ella, los
- * `.webm` y `.mp4` acabarían en index.html.
+ * Las capturas viven en Cloudinary (carpeta `pachanga-landing`), no en el repositorio: cada
+ * una a 1600×820 (`id`) y a la mitad (`id-800`), y los vídeos como `id-webm` y `id-mp4`.
+ * Al sustituir alguna, se sube el número de SHOTS_VERSION para que nadie vea la antigua.
  */
-const shotUrl = (id, width) => `/assets/capturas/${id}${width === 800 ? '-800' : ''}.webp`;
+const SHOTS_VERSION = 'v2';
+const SHOTS_URL = 'https://res.cloudinary.com/dusai4gbp';
+const shotUrl = (id, width) => `${SHOTS_URL}/image/upload/${SHOTS_VERSION}/pachanga-landing/${id}${width === 800 ? '-800' : ''}.webp`;
+const clipUrl = (id, ext) => `${SHOTS_URL}/video/upload/${SHOTS_VERSION}/pachanga-landing/${id}-${ext}.${ext}`;
 
 /**
  * Las capturas de las novedades (cartas, duelos, tienda…). Con `video`, la diapositiva es
@@ -19,7 +21,7 @@ export const NEW_SHOTS = [
         id: 'cartas',
         label: 'Cartas',
         path: '/predictions',
-        text: 'Tu mano de cartas: Escudo, Gafe, Doble, Robo, Espejo, Chivato… y la carta del partido de cada día.',
+        text: 'Tu mano de cartas: Escudo, Gafe, Hincha, Alianza, Combo… y la carta del partido de cada día.',
     },
     {
         id: 'duelo',
@@ -40,11 +42,11 @@ export const NEW_SHOTS = [
         id: 'tienda',
         label: 'Tienda',
         path: '/tienda',
-        text: 'El escaparate cambia cada semana, con un artículo rebajado y títulos que solo se venden esa semana.',
+        text: 'El escaparate cambia cada semana, con cuatro artículos rebajados. Al lado, cartas, cofres, marcos y banners.',
     },
     {
         id: 'cofre',
-        // Una apertura que sube hasta el dorado (Doble Dorada), en bucle.
+        // Una apertura que sube hasta el dorado, en bucle.
         video: true,
         label: 'Cofres',
         path: '/tienda',
@@ -54,7 +56,7 @@ export const NEW_SHOTS = [
         id: 'perfil',
         label: 'Perfil',
         path: '/user',
-        text: 'Tu perfil con banner animado, marco, color de nombre y título: todo lo que compras se ve en la web.',
+        text: 'Tu perfil con banner animado, marco y color de nombre: todo lo que compras se ve en la web.',
     },
 ];
 
@@ -257,8 +259,8 @@ export default function ScreenshotCarousel({ shots = SHOTS, label = 'Pantallas d
                                     aria-label={`Animación de la pantalla ${s.label} de la Pachanga`}
                                     className={SHOT}
                                 >
-                                    <source src={`/assets/capturas/${s.id}.webm`} type="video/webm" />
-                                    <source src={`/assets/capturas/${s.id}.mp4`} type="video/mp4" />
+                                    <source src={clipUrl(s.id, 'webm')} type="video/webm" />
+                                    <source src={clipUrl(s.id, 'mp4')} type="video/mp4" />
                                 </video>
                             ) : (
                                 <img

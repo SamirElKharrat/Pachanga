@@ -7,6 +7,7 @@
     "start": "node server.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "test:stats": "node scripts/testStatsAggregator.js",
+    "test:duels": "node scripts/testDuelsAndCards.js",
     "migrate": "npx sequelize-cli db:migrate",
     "stats:backfill": "node scripts/backfillStats.js"
   },

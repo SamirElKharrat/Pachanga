@@ -20,7 +20,7 @@ exports.getMine = async (req, res) => {
     try {
         const user = await currentUser(req);
         if (!user) return res.status(404).json({ error: 'User not found' });
-        res.json({ userId: user.id, ...(await coins.walletOf(user.id)), howToEarn: HOW_TO_EARN });
+        res.json({ userId: user.id, ...(await coins.walletOf(user.id, 200)), howToEarn: HOW_TO_EARN });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }

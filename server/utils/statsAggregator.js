@@ -15,7 +15,7 @@ const QuestionAnswer = require('../models/questionAnswer');
 const Round = require('../models/round');
 const CardPlay = require('../models/cardPlay');
 const Duel = require('../models/duel');
-const { cardPoints } = require('./cards');
+const { cardPoints, teamsByMatch } = require('./cards');
 const { duelPoints } = require('./duels');
 
 const { startOfWeek } = require('../controllers/weekController');
@@ -331,8 +331,8 @@ const computeWeek = async (league, week) => {
 
     // ── Las cartas de la jornada ─────────────────────────────────────────────
     //
-    // Después de partidos y preguntas, porque dependen de ellos: la Doble dobla lo
-    // que sumó un partido, el Escudo cambia el pleno y el Gafe no puede dejar a nadie
+    // Después de partidos y preguntas, porque dependen de ellos: el Todo o nada dobla
+    // lo que sumó un partido, el Escudo cambia el pleno y el Gafe no puede dejar a nadie
     // por debajo de 0 en la jornada. Van a su propia columna, `points_card`, y a
     // `points`. Ver utils/cards.js.
     const round = await Round.findOne({ where: { league_id: league.id, order: week }, attributes: ['id'] });
@@ -344,10 +344,16 @@ const computeWeek = async (league, week) => {
         predictions.forEach(p => { pickOf[`${p.user_id}:${p.match_id}`] = p; });
         const weekPoints = {};
         Object.values(perUser).forEach(r => { weekPoints[r.user_id] = r.points; });
+        const teams = plays.some(p => p.card === 'hincha') ? await teamsByMatch(weekMatches.map(m => m.id)) : {};
         const { deltas } = cardPoints({
-            matches: weekMatches.map(m => ({ id: m.id, format: m.format, result: resultMap[m.id] || null })),
+            matches: weekMatches.map(m => ({ id: m.id, format: m.format, teams: teams[m.id], result: resultMap[m.id] || null })),
             pick: (u, matchId) => pickOf[`${u}:${matchId}`] || null,
+            voters: [...new Set(predictions.map(p => p.user_id))],
             weekPoints,
+            questions: {
+                right: Object.fromEntries(Object.values(perUser).map(r => [r.user_id, r.questions_correct])),
+                open: settledQuestions.length < weekQuestions.length,
+            },
             plays,
         });
         for (const [userId, delta] of Object.entries(deltas)) {

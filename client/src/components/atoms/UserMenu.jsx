@@ -33,9 +33,8 @@ import BrandMark from './BrandMark';
 import ChangelogModal from './ChangelogModal';
 import WelcomeTour from './WelcomeTour';
 import CoinBalance from './CoinBalance';
-import { CosmeticFrame, CosmeticName, CosmeticTitle } from './cosmetics/Cosmetic';
+import { CosmeticFrame, CosmeticName } from './cosmetics/Cosmetic';
 import { BannerBackground } from './cosmetics/Banner';
-import { useEquipped } from '../../hooks/useCosmetics';
 import { refreshCoins } from '../../hooks/useCoins';
 import { Avatar, Button, Divider, Drawer, Dropdown, Modal, Segmented, Switch, cx } from '../ui';
 
@@ -87,7 +86,6 @@ function OptionRow({ icon, title, description, control, dim = false }) {
 const UserMenu = ({ children }) => {
     const [collapsed, setCollapsed] = useState(false);
     const [user, setUser] = useState(null);
-    const equippedTitle = Boolean(useEquipped(user?.id).title);
     const [optionsOpen, setOptionsOpen] = useState(false);
     const [changelogOpen, setChangelogOpen] = useState(false);
     const [changelog, setChangelog] = useState([]);
@@ -273,10 +271,7 @@ const UserMenu = ({ children }) => {
                                     <span className="block truncate text-[13px] font-bold">
                                         <CosmeticName userId={user?.id}>{user?.username}</CosmeticName>
                                     </span>
-                                    {/* El título, si lleva; si no, el rol de siempre. */}
-                                    {equippedTitle
-                                        ? <CosmeticTitle userId={user?.id} style={{ display: 'block' }} />
-                                        : <span className="block text-[11px] text-sider-muted">{isAdmin ? 'Administrador' : 'Jugador'}</span>}
+                                    <span className="block text-[11px] text-sider-muted">{isAdmin ? 'Administrador' : 'Jugador'}</span>
                                 </span>
                                 <ChevronDown size={16} aria-hidden="true" className="shrink-0 opacity-60" />
                             </>

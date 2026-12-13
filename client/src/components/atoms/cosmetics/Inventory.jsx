@@ -5,7 +5,7 @@ import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
 import { refreshCosmetics } from '../../../hooks/useCosmetics';
 import { useTheme } from '../../../context/ThemeContext';
-import { CosmeticFrame, CosmeticName, CosmeticTitle } from './Cosmetic';
+import { CosmeticFrame, CosmeticName } from './Cosmetic';
 import { Banner } from './Banner';
 import ShopItem, { ItemGrid, NameSample, OwnedTag, Price } from './ShopItem';
 import { isLegendary } from '../cards/holo';
@@ -18,13 +18,12 @@ const SMALL_BTN = 'pointer-coarse:min-h-11';
 const KINDS = [
     { kind: 'frame', title: 'Marcos de avatar' },
     { kind: 'color', title: 'Colores de nombre' },
-    { kind: 'title', title: 'Títulos' },
     { kind: 'banner', title: 'Banners' },
 ];
 
 /**
  * El inventario del perfil: todo lo que has desbloqueado (marcos, colores de nombre
- * y títulos) para ponértelo o quitártelo, lo que te falta (apagado, con su precio en
+ * y banners) para ponértelo o quitártelo, lo que te falta (apagado, con su precio en
  * la tienda). Las cartas tienen su propia pestaña en el perfil (ProfileCards).
  *
  * Los datos son los de la tienda (GET /shop): no hay un sitio aparte que pueda
@@ -81,8 +80,7 @@ export default function Inventory({ user, preview = true }) {
             );
         }
         if (item.kind === 'color') return <NameSample><CosmeticName color={item.id}>{name}</CosmeticName></NameSample>;
-        if (item.kind === 'banner') return <Banner id={item.id} still={!owned[item.id]} className="h-16 w-full rounded-[8px]" />;
-        return <CosmeticTitle title={item.label} />;
+        return <Banner id={item.id} still={!owned[item.id]} className="h-16 w-full rounded-[8px]" />;
     };
 
     if (cosmetics.length === 0) return <Card><Empty description="Ahora mismo no hay cosméticos en la tienda." /></Card>;
@@ -98,7 +96,6 @@ export default function Inventory({ user, preview = true }) {
                         <div className="flex min-w-0 flex-1 flex-col">
                             <Text tone="soft" size="xs" strong>Así te ven</Text>
                             <span className="text-lg font-bold leading-tight text-ink"><CosmeticName userId={user?.id}>{name}</CosmeticName></span>
-                            <CosmeticTitle userId={user?.id} />
                         </div>
                     </div>
                 )}

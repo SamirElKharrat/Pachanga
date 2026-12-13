@@ -13,26 +13,62 @@ export function effectText(effect) {
     return { text: `${effect > 0 ? '+' : '−'}${Math.abs(effect)}`, cls: effect > 0 ? 'up' : 'down' };
 }
 
+const PENDING = { text: 'Pendiente', cls: 'pending' };
+
 /**
- * Lo que ha valido una jugada, teniendo en cuenta el Espejo: un castigo que rebotó se
- * dice «Rebotó», y el Espejo dice cuánto devolvió.
+ * Lo que ha valido una jugada. Las que no dan puntos lo dicen a su manera (lo que
+ * devolvió el Espejo, lo que ahorró el Candado, las pachanguitas de la Hucha); los
+ * Prismáticos no valen nada: null.
  */
 export function playEffectText(p) {
-    if (p.key === 'espejo') {
-        if (p.effect === null || p.effect === undefined) return { text: 'Pendiente', cls: 'pending' };
-        return p.effect > 0 ? { text: `Devolvió ${p.effect}`, cls: 'up' } : { text: 'Sin rebote', cls: 'zero' };
+    if (p.key === 'prismaticos') return null;
+    const known = p.effect !== null && p.effect !== undefined;
+    if (['espejo', 'candado', 'amuleto'].includes(p.key)) {
+        if (!known) return PENDING;
+        return p.effect > 0 ? { text: `${p.key === 'espejo' ? 'Devolvió' : 'Ahorró'} ${p.effect}`, cls: 'up' } : { text: 'Sin usar', cls: 'zero' };
+    }
+    if (p.key === 'hucha') {
+        if (!known) return PENDING;
+        return p.effect > 0 ? { text: `+${p.effect} pachanguitas`, cls: 'up' } : { text: 'Nada', cls: 'zero' };
     }
     if (p.rebounded) {
-        if (p.effect === null || p.effect === undefined) return { text: 'Rebotó', cls: 'pending' };
+        if (!known) return { text: 'Rebotó', cls: 'pending' };
         return { text: p.effect ? `Rebotó · −${Math.abs(p.effect)}` : 'Rebotó · 0', cls: p.effect ? 'down' : 'zero' };
     }
     return effectText(p.effect);
 }
 
 /** Si una carta se juega sobre toda la jornada (y se bloquea al empezar el primer partido). */
-export const isRoundAim = (aim) => aim === 'round' || aim === 'rival_round';
-/** Si una carta pide elegir rival. */
-export const needsTarget = (aim) => aim === 'rival' || aim === 'rival_round';
+export const isRoundAim = (aim) => ['round', 'team', 'ally'].includes(aim);
+/** Si una carta pide elegir a alguien (rival o compañero). */
+export const needsTarget = (aim) => aim === 'rival' || aim === 'ally';
+/** Los marcadores que puede poner la Segunda opinión. */
+export const SECOND_SCORES = { BO3: ['2-0', '2-1'], BO5: ['3-0', '3-1', '3-2'] };
+/** Partidos que pide el Combo. */
+export const COMBO_MATCHES = 3;
+
+const teamName = (t) => t?.acronym || t?.name || '¿?';
+/** Los equipos que juegan en unos partidos, sin repetir. */
+export const teamsIn = (matches) => [...new Map(matches.flatMap(m => m.Teams || []).map(t => [t.id, t])).values()];
+
+/** A qué se jugó: «a Bruno · G2 vs KC», «Toda la jornada», «2-1 para G2 · G2 vs KC»… */
+export function playDetail(p, matches) {
+    const nameOf = (id) => { const m = matches.find(x => x.id === id); return m ? matchName(m) : 'un partido'; };
+    const team = (id) => teamName(teamsIn(matches).find(t => t.id === id));
+    const where = nameOf(p.match_id);
+    switch (p.key) {
+        case 'gafe': return `a ${p.target?.username || '¿?'} · ${where}`;
+        case 'alianza': return `con ${p.target?.username || '¿?'}`;
+        case 'hincha': return `con ${team(p.data?.team_id)}`;
+        case 'combo': return (p.data?.match_ids || []).map(nameOf).join(', ');
+        case 'segunda': return `${p.data?.score} para ${team(p.data?.winner)} · ${where}`;
+        case 'prismaticos': {
+            const top = p.data?.top;
+            return `${where} · ${top?.total ? `lo más votado, ${top.score} para ${team(top.winner)} (${top.votes} de ${top.total})` : 'aún no había votos'}`;
+        }
+        default: return isRoundAim(p.card.aim) ? 'Toda la jornada' : where;
+    }
+}
 
 /** «G2 vs FNC», a partir de un partido con sus Teams. */
 export const matchName = (match) => (match?.Teams?.length === 2
@@ -63,7 +99,7 @@ export async function announceFreeCards(leagueId) {
 /** El nombre de cada rareza, como se enseña en la carta. */
 export const RARITY_LABEL = {
     comun: 'Común',
-    poco: 'Poco común',
+    poco: 'Infrecuente',
     raro: 'Rara',
     epico: 'Épica',
     leg: 'Legendaria',

@@ -1,35 +1,36 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download } from 'lucide-react';
-import { Button, Card, Divider, Select, Skeleton, StickerTitle, Table, Tabs, cx } from '../ui';
+import { ArrowLeft, ChevronDown, Download, Swords } from 'lucide-react';
+import { Button, Card, Divider, Empty, Select, Skeleton, StickerTitle, Table, Tabs, cx } from '../ui';
 import { API } from '../../services/api';
-import useIsMobile from '../../hooks/useIsMobile';
 import { useTheme as useAppTheme } from '../../context/ThemeContext';
-import { paletteFor, colorForUser, distinctColorsFor } from '../../styles/theme';
+import { paletteFor, colorForUser } from '../../styles/theme';
 import KpiTile from '../atoms/stats/KpiTile';
 import BulletBar from '../atoms/stats/BulletBar';
-import LineChart from '../atoms/stats/LineChart';
 import StackedPointsBar from '../atoms/stats/StackedPointsBar';
 import Heatmap from '../atoms/stats/Heatmap';
 import DotPlot from '../atoms/stats/DotPlot';
 import CompareRow from '../atoms/stats/CompareRow';
 import SortableStatsTable from '../atoms/stats/SortableStatsTable';
 import EmptyState from '../atoms/stats/EmptyState';
-import { CHIP, Cap, Face, GOLD, KpiGrid, LeaderRow, Legend, LegendItem, Moment, Note, Panel, PanelHead } from '../atoms/stats/parts';
+import YouCard from '../atoms/stats/YouCard';
+import AskRanking from '../atoms/stats/AskRanking';
+import Race from '../atoms/stats/Race';
+import { buildRounds, placeOf } from '../atoms/stats/rounds';
+import { CHIP, Cap, Face, GOLD, KpiGrid, Legend, LegendItem, Moment, Note, Panel, PanelHead } from '../atoms/stats/parts';
 
 const TABS = [
-    { key: 'jugadores', label: 'Jugadores' },
-    { key: 'resumen', label: 'Resumen' },
-    { key: 'ligas', label: 'Ligas' },
-    { key: 'jugador', label: 'Ficha de jugador' },
-    { key: 'comparar', label: 'Comparar' },
+    { key: 'tu', label: 'Tú' },
+    { key: 'liga', label: 'La liga' },
+    { key: 'cara', label: 'Cara a cara' },
 ];
+
+/** Las cinco pestañas de antes: los enlaces ya pegados en el grupo siguen abriendo lo suyo. */
+const OLD_TABS = { jugadores: 'liga', resumen: 'liga', ligas: 'liga', jugador: 'tu', comparar: 'cara' };
 
 const num = (n) => (n == null ? '—' : n.toLocaleString('es-ES'));
 const pct = (n) => (n == null ? '—' : `${(n * 100).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`);
 const dec = (n, d = 2) => (n == null ? '—' : n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }));
-/** Valor de un líder. Lo dice el servidor (`format`); sin él, se adivina como antes. */
-const leaderValue = (l) => (l.format === 'pct' || (!l.format && l.value > 0 && l.value < 1) ? pct(l.value) : num(l.value));
 /** Para ordenar columnas que pueden no aplicar: «—» siempre al fondo. */
 const orBottom = (v) => (v == null ? -1 : v);
 const signed = (n, d = 1) => (n == null ? '—' : `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d })}`);
@@ -38,7 +39,7 @@ const signed = (n, d = 1) => (n == null ? '—' : `${n >= 0 ? '+' : '−'}${Math
  * La vista completa de estadísticas.
  *
  * Una sola ruta para los dos botones: el selector de ámbito decide si estás mirando la
- * Pachanga entera o una liga suelta, y las cinco pestañas son las mismas en ambos
+ * Pachanga entera o una liga suelta, y las tres pestañas son las mismas en ambos
  * casos. Lo único que cambia es el conjunto de partidos.
  *
  * El estado vive en la URL (?liga=, ?year=, ?tab=, ?jugador=, ?a=, ?b=), así que un
@@ -50,14 +51,15 @@ export default function Stats() {
     const navigate = useNavigate();
     const { resolvedTheme, getAvatarSrc } = useAppTheme();
     const chart = paletteFor(resolvedTheme);
-    const esMovil = useIsMobile();
 
     const leagueId = params.get('liga');
     const year = params.get('year');
-    const tab = TABS.some(t => t.key === params.get('tab')) ? params.get('tab') : 'jugadores';
+    const asked = OLD_TABS[params.get('tab')] || params.get('tab');
+    const tab = TABS.some(t => t.key === asked) ? asked : 'tu';
 
     const [meta, setMeta] = useState(null);      // ligas y temporadas disponibles
     const [data, setData] = useState(null);      // overview + players del ámbito
+    const [meId, setMeId] = useState(null);      // quien mira
     // La ficha o la comparación, con la `key` de la petición que la trajo. Solo se
     // enseña si coincide con lo que se mira ahora: antes, al cambiar de jugador, la
     // ficha del anterior seguía en pantalla con el nombre del nuevo en el selector
@@ -79,19 +81,21 @@ export default function Stats() {
         setParams(next, { replace: false });
     }, [params, setParams]);
 
-    // ── El ámbito: una carga para todo lo que las cinco pestañas comparten ──
+    // ── El ámbito: una carga para todo lo que las pestañas comparten ──
     useEffect(() => {
         let cancelled = false;
         (async () => {
             try {
                 setLoading(true);
                 setFailed(false);
-                const [overview, players, leagues] = await Promise.all([
+                const [overview, players, leagues, me] = await Promise.all([
                     API.get(`/stats/overview?${scopeQuery}`),
                     API.get(`/stats/players?${scopeQuery}`),
                     API.get(`/stats/leagues?year=${year || overviewYear(params) || new Date().getFullYear()}`),
+                    API.getUserByToken().catch(() => null),
                 ]);
                 if (cancelled) return;
+                setMeId(me ? me.id : null);
                 setData({ overview, players: players.players || [] });
                 setMeta({ leagues: leagues.leagues || [], years: leagues.years || [] });
             } catch (error) {
@@ -108,16 +112,26 @@ export default function Stats() {
     const allIds = players.map(p => p.user.id);
     const colorOf = useCallback((id) => colorForUser(id, allIds, resolvedTheme), [allIds, resolvedTheme]);
 
-    // Quién se mira en la ficha y quiénes se comparan, con el primero como defecto.
-    const focusId = Number(params.get('jugador')) || (players[0] && players[0].user.id);
-    const aId = Number(params.get('a')) || (players[0] && players[0].user.id);
-    const bId = Number(params.get('b')) || (players[1] && players[1].user.id);
+    const rounds = useMemo(() => buildRounds(data && data.overview && data.overview.progression), [data]);
+
+    // Quién se mira y quiénes se enfrentan. De entrada, quien mira y su rival más
+    // cercano (el de encima; si va primero, el segundo).
+    const meAt = players.findIndex(p => p.user.id === meId);
+    const own = players[Math.max(0, meAt)];
+    const focusId = Number(params.get('jugador')) || (own && own.user.id);
+    const aId = Number(params.get('a')) || (own && own.user.id);
+    const aAt = players.findIndex(p => p.user.id === aId);
+    const close = players[aAt > 0 ? aAt - 1 : 1];
+    // Al llegar pulsándose a uno mismo en la clasificación, b vendría igual que a.
+    const askedB = Number(params.get('b'));
+    const bId = askedB && (params.get('a') || askedB !== aId) ? askedB : close && close.user.id;
+    const face = (id) => setParam({ tab: 'cara', a: own.user.id === id ? null : own.user.id, b: id });
 
     // ── El detalle de la pestaña abierta ──
     // Qué detalle toca ahora mismo; null si la pestaña no lleva.
     const detailKey = !players.length ? null
-        : tab === 'jugador' && focusId ? `jugador|${focusId}|${scopeQuery}`
-        : tab === 'comparar' && aId && bId && aId !== bId ? `comparar|${aId}|${bId}|${scopeQuery}`
+        : tab === 'tu' && focusId ? `jugador|${focusId}|${scopeQuery}`
+        : tab === 'cara' && aId && bId && aId !== bId ? `comparar|${aId}|${bId}|${scopeQuery}`
         : null;
 
     useEffect(() => {
@@ -127,7 +141,7 @@ export default function Stats() {
 
         (async () => {
             try {
-                const r = tab === 'jugador'
+                const r = tab === 'tu'
                     ? { kind: 'jugador', ...await API.get(`/stats/player/${focusId}?${scopeQuery}`) }
                     : { kind: 'comparar', ...await API.get(`/stats/compare?${scopeQuery}&a=${aId}&b=${bId}`) };
                 if (!cancelled) setDetailState({ key: detailKey, status: 'ready', data: r });
@@ -213,25 +227,29 @@ export default function Stats() {
         <Panel><EmptyState {...nothing} /></Panel>
     ) : (
         <>
-            {tab === 'jugadores' && <TabJugadores players={players} scope={scope} getAvatarSrc={getAvatarSrc} />}
-            {tab === 'resumen' && <TabResumen overview={overview} players={players} allIds={allIds} getAvatarSrc={getAvatarSrc} chart={chart} themeName={resolvedTheme} esMovil={esMovil} />}
-            {tab === 'ligas' && <TabLigas meta={meta} year={year || scope.year} getAvatarSrc={getAvatarSrc} onPick={(id) => setParam({ liga: id })} />}
-            {tab === 'jugador' && (
+            {tab === 'tu' && (
                 <TabJugador
-                    detail={detail} detailFailed={detailFailed} players={players}
-                    focusId={focusId} scope={scope} colorOf={colorOf}
-                    getAvatarSrc={getAvatarSrc} chart={chart}
+                    detail={detail} detailFailed={detailFailed} players={players} rounds={rounds}
+                    focusId={focusId} mine={focusId === meId} scope={scope} colorOf={colorOf}
+                    chart={chart}
                     onPick={(id) => setParam({ jugador: id })}
-                    onCompare={(id) => setParam({ tab: 'comparar', a: id })}
+                    onRival={(id) => setParam({ tab: 'cara', a: focusId, b: id })}
                     onScope={() => setParam({ liga: null })}
                 />
             )}
-            {tab === 'comparar' && (
+            {tab === 'liga' && (
+                <TabLiga
+                    overview={overview} players={players} rounds={rounds} meta={meta} meId={meId}
+                    year={year || scope.year} getAvatarSrc={getAvatarSrc} chart={chart}
+                    onRival={face} onPickLeague={(id) => setParam({ liga: id })}
+                />
+            )}
+            {tab === 'cara' && (
                 <TabComparar
-                    detail={detail} detailFailed={detailFailed} players={players}
-                    aId={aId} bId={bId} scope={scope}
-                    allIds={allIds} themeName={resolvedTheme} getAvatarSrc={getAvatarSrc}
-                    onPick={(which, id) => setParam({ [which]: id })}
+                    detail={detail} detailFailed={detailFailed} players={players} rounds={rounds}
+                    aId={aId} bId={bId} meId={meId} scope={scope} getAvatarSrc={getAvatarSrc}
+                    onPick={(which, id) => setParam({ a: aId, b: bId, [which]: id })}
+                    onDuel={(id) => navigate(`/?retar=${id}`)}
                     onScope={() => setParam({ liga: null })}
                 />
             )}
@@ -257,7 +275,7 @@ export default function Stats() {
                 </p>
             </div>
 
-            {/* ─── Una sola barra de filtros, para las cinco pestañas ─── */}
+            {/* ─── Una sola barra de filtros, para las tres pestañas ─── */}
             <Card padding="sm" bodyClassName="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Filter label="Ámbito">
                     <Select
@@ -334,10 +352,50 @@ const conHuerfana = (options, value, label = () => '— sin datos aquí —') =>
 const overviewYear = (params) => (params.get('year') ? Number(params.get('year')) : null);
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Jugadores
+//  La liga
 // ═══════════════════════════════════════════════════════════════════════════
 
-function TabJugadores({ players, scope, getAvatarSrc }) {
+/** Lo que antes eran pestañas enteras: plegado, para quien quiera el número exacto. */
+function Fold({ title, children }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <section className="mt-3">
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="pg-card pg-card-hover pg-focus flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left font-body text-[15px] font-bold text-ink"
+            >
+                {title}
+                <ChevronDown size={20} aria-hidden="true" className={cx('shrink-0 transition-transform', open && 'rotate-180')} />
+            </button>
+            {open && <div className="mt-3">{children}</div>}
+        </section>
+    );
+}
+
+const SECTION = 'pg-title mb-3 mt-8 text-xl text-ink';
+
+function TabLiga({ overview, players, rounds, meta, meId, year, getAvatarSrc, chart, onRival, onPickLeague }) {
+    return (
+        <>
+            <h2 className={cx(SECTION, '!mt-0')}>Pregunta y te contesta</h2>
+            <AskRanking players={players} rounds={rounds} matches={overview.totals.matches} meId={meId} onRival={onRival} />
+
+            <h2 className={SECTION}>La carrera</h2>
+            {rounds.labels.length > 1
+                ? <Race key={`${overview.scope.type}-${overview.scope.leagueIds.join()}`} rounds={rounds} meId={meId} />
+                : <Panel><Empty compact description={`La carrera empieza en la segunda ${rounds.unit}.`} /></Panel>}
+
+            <h2 className={SECTION}>Con más detalle</h2>
+            <Fold title="Ver todos los números"><AllNumbers players={players} scope={overview.scope} getAvatarSrc={getAvatarSrc} /></Fold>
+            <Fold title="De dónde salen los puntos"><Origins overview={overview} players={players} getAvatarSrc={getAvatarSrc} chart={chart} /></Fold>
+            <Fold title={`Las competiciones de ${year}`}><Leagues meta={meta} year={year} getAvatarSrc={getAvatarSrc} onPick={onPickLeague} /></Fold>
+        </>
+    );
+}
+
+function AllNumbers({ players, scope, getAvatarSrc }) {
     const spark = (row) => {
         const values = scope.leagues.map(l => {
             const b = row.byLeague.find(x => x.leagueId === l.id);
@@ -456,26 +514,8 @@ function TabJugadores({ players, scope, getAvatarSrc }) {
     );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  Resumen
-// ═══════════════════════════════════════════════════════════════════════════
-
-function TabResumen({ overview, players, allIds, getAvatarSrc, chart, themeName, esMovil }) {
-    const { totals, leaders, progression, byFormat } = overview;
-
-    // Los colores se reparten entre los tres que se pintan, no por índice global: con
-    // más de seis jugadores los índices dan la vuelta y salían dos líneas iguales.
-    const shown = (progression.series || []).slice(0, 3);
-    const palette = distinctColorsFor(shown.map(s => s.user.id), allIds, themeName);
-    const top = shown.map(s => {
-        const c = palette[s.user.id];
-        return {
-            name: s.user.username,
-            values: s.cumulative.map((v, i) => Math.round(v - (progression.average[i] ?? 0))),
-            mark: c.mark,
-            text: c.text,
-        };
-    });
+function Origins({ overview, players, getAvatarSrc, chart }) {
+    const { totals, byFormat } = overview;
 
     const origins = [
         { key: 'base', name: 'Ganador', color: chart.series[0] },
@@ -515,33 +555,6 @@ function TabResumen({ overview, players, allIds, getAvatarSrc, chart, themeName,
                 </KpiGrid>
             )}
 
-            <Panel className="mt-4">
-                <PanelHead
-                    title="Distancia a la media"
-                    caption={`Podio · puntos por encima de la media, tras cada ${progression.axis === 'week' ? 'jornada' : 'competición'}`}
-                    extra={(
-                        <Legend>
-                            {top.map(s => <LegendItem key={s.name} color={s.mark}>{s.name}</LegendItem>)}
-                            <LegendItem muted shape="line" color="var(--pg-ink-soft)">La línea de 0 es la media</LegendItem>
-                        </Legend>
-                    )}
-                />
-                <LineChart
-                    labels={progression.labels}
-                    series={top}
-                    signed
-                    wide={!esMovil}
-                    baselineLabel="media"
-                    ariaLabel={
-                        `Puntos por encima o por debajo de la media. ` +
-                        top.map(s => {
-                            const v = s.values[s.values.length - 1];
-                            return `${s.name} termina ${v >= 0 ? v + ' por encima' : Math.abs(v) + ' por debajo'}`;
-                        }).join('; ') + '.'
-                    }
-                />
-            </Panel>
-
             <div className="mt-4 grid gap-4 min-[901px]:grid-cols-[1.5fr_1fr] min-[901px]:items-start">
                 <Panel>
                     <PanelHead
@@ -564,52 +577,30 @@ function TabResumen({ overview, players, allIds, getAvatarSrc, chart, themeName,
                     ))}
                 </Panel>
 
-                <div className="grid min-w-0 gap-4">
-                    <Panel>
-                        <PanelHead title="Líderes por métrica" />
-                        <div className="flex flex-col gap-2">
-                            {leaders.map((l, i) => (
-                                <LeaderRow
-                                    key={l.metric}
-                                    user={l.user}
-                                    label={l.label}
-                                    value={leaderValue(l)}
-                                    top={i === 0}
-                                    getAvatarSrc={getAvatarSrc}
-                                />
-                            ))}
-                        </div>
-                    </Panel>
-
-                    <Panel>
-                        <PanelHead title="Por formato" caption="En BO1 acertar el ganador ya es clavar el marcador" />
-                        {byFormat.map(f => (
-                            <BulletBar
-                                key={f.format}
-                                label={<span>{f.format}</span>}
-                                value={f.accuracy}
-                                max={1}
-                                marker={f.partialAccuracy}
-                                display={pct(f.accuracy)}
-                                title={`${f.format} — ${pct(f.accuracy)} de acierto, ${pct(f.partialAccuracy)} parcial · ${f.matches} partidos`}
-                            />
-                        ))}
-                        <Legend className="mt-3">
-                            <LegendItem color="var(--pg-chart-1)">Acierto</LegendItem>
-                            <LegendItem muted shape="tick" color="var(--pg-ink)">Acierto parcial</LegendItem>
-                        </Legend>
-                    </Panel>
-                </div>
+                <Panel>
+                    <PanelHead title="Por formato" caption="En BO1 acertar el ganador ya es clavar el marcador" />
+                    {byFormat.map(f => (
+                        <BulletBar
+                            key={f.format}
+                            label={<span>{f.format}</span>}
+                            value={f.accuracy}
+                            max={1}
+                            marker={f.partialAccuracy}
+                            display={pct(f.accuracy)}
+                            title={`${f.format} — ${pct(f.accuracy)} de acierto, ${pct(f.partialAccuracy)} parcial · ${f.matches} partidos`}
+                        />
+                    ))}
+                    <Legend className="mt-3">
+                        <LegendItem color="var(--pg-chart-1)">Acierto</LegendItem>
+                        <LegendItem muted shape="tick" color="var(--pg-ink)">Acierto parcial</LegendItem>
+                    </Legend>
+                </Panel>
             </div>
         </>
     );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  Ligas
-// ═══════════════════════════════════════════════════════════════════════════
-
-function TabLigas({ meta, year, getAvatarSrc, onPick }) {
+function Leagues({ meta, year, getAvatarSrc, onPick }) {
     const leagues = (meta ? meta.leagues : []).filter(l => l.players > 0);
     if (!leagues.length) {
         return (
@@ -689,10 +680,11 @@ function TabLigas({ meta, year, getAvatarSrc, onPick }) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Ficha de jugador
+//  Tú
 // ═══════════════════════════════════════════════════════════════════════════
 
-function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, getAvatarSrc, chart, onPick, onCompare, onScope }) {
+function TabJugador({ detail, detailFailed, players, rounds, focusId, mine, scope, colorOf, chart, onPick, onRival, onScope }) {
+    const player = players.find(p => p.user.id === focusId);
     const picker = (
         <div className="mb-4 flex">
             <Filter label="Jugador">
@@ -711,7 +703,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
     );
 
     if (detailFailed) {
-        const quien = (players.find(p => p.user.id === Number(focusId)) || {}).user;
+        const quien = player && player.user;
         return (
             <>
                 {picker}
@@ -729,12 +721,14 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
         );
     }
 
+    const summary = player && <YouCard player={player} players={players} rounds={rounds} mine={mine} onRival={onRival} />;
+
     if (!detail || detail.kind !== 'jugador') {
-        return <>{picker}<Panel><Skeleton lines={6} /></Panel></>;
+        return <>{picker}{summary}<Panel className="mt-4"><Skeleton lines={6} /></Panel></>;
     }
 
-    const { player, rank, of, totals, average, byLeague, breakdown, weeks, teams, lonelyQuestions = [] } = detail;
-    const c = colorOf(player.id);
+    const { totals, average, byLeague, breakdown, weeks, teams, lonelyQuestions = [] } = detail;
+    const c = colorOf(focusId);
 
     const origins = [
         { key: 'base', name: 'Ganador', color: chart.series[0], value: breakdown.base },
@@ -753,20 +747,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
         <>
             {picker}
 
-            <Panel className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex min-w-0 flex-wrap items-center gap-4">
-                    <Face user={player} getAvatarSrc={getAvatarSrc} size={62} />
-                    <div className="min-w-0">
-                        <h3 className="pg-title break-words text-2xl text-ink">{player.username}</h3>
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <span className={GOLD}>{rank}.º de {of}</span>
-                            <span className={CHIP}>{num(totals.pointsOfficial)} pts</span>
-                            <span className={CHIP}>{totals.predictions} de {totals.matchesAvailable} partidos</span>
-                        </div>
-                    </div>
-                </div>
-                <Button onClick={() => onCompare(player.id)}>Comparar con otro</Button>
-            </Panel>
+            {summary}
 
             <KpiGrid className="mt-4">
                 <KpiTile hero label="Acierto" value={pct(totals.accuracy)}
@@ -780,6 +761,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                          deltaLabel={`sobre la media (${dec(average.pointsPerPrediction)})`} />
                 <KpiTile label="Participación" value={pct(totals.participation)}
                          delta={Number(((totals.participation - average.participation) * 100).toFixed(1))}
+                         foot={`· ${totals.predictions} de ${totals.matchesAvailable}`}
                          deltaLabel={`sobre la media (${pct(average.participation)})`} />
             </KpiGrid>
 
@@ -803,7 +785,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                                     key={q.questionId}
                                     mark={chart.series[1]}
                                     text={chart.text[1]}
-                                    kind={`Solo la acertó ${player.username}`}
+                                    kind={mine ? 'Solo la acertaste tú' : `Solo la acertó ${detail.player.username}`}
                                     main={q.text}
                                     foot={`«${q.answer}» · ${q.answers} respondieron · ${q.league ? `${q.league}, ` : ''}jornada ${q.week}`}
                                 />
@@ -831,7 +813,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
 
                     <Divider className="my-4.5" />
 
-                    <PanelHead className="mb-2.5" title={`Sus ${num(totals.points)} puntos de predicción`} />
+                    <PanelHead className="mb-2.5" title={`${mine ? 'Tus' : 'Sus'} ${num(totals.points)} puntos de predicción`} />
                     <StackedPointsBar
                         label={<span>Origen</span>}
                         parts={origins}
@@ -843,7 +825,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                     {breakdown.manual !== 0 && (
                         <Note>
                             Además, <b>{signed(breakdown.manual, 0)} pts</b> añadidos a mano al cerrar las
-                            ligas —los de dónde quedó su equipo favorito— que no salen de ninguna
+                            ligas —los de dónde quedó {mine ? 'tu' : 'su'} equipo favorito— que no salen de ninguna
                             predicción y por eso van fuera de la barra.
                         </Note>
                     )}
@@ -858,7 +840,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                                     <Moment
                                         mark={chart.series[3]}
                                         text={chart.text[3]}
-                                        kind="Se le da bien"
+                                        kind={mine ? 'Se te da bien' : 'Se le da bien'}
                                         main={`${teams.best.name} · ${teams.best.correct} de ${teams.best.appearances}`}
                                         foot={`${pct(teams.best.accuracy)} de acierto parcial`}
                                     />
@@ -867,7 +849,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                                     <Moment
                                         mark={chart.series[4]}
                                         text={chart.text[4]}
-                                        kind="Su bestia negra"
+                                        kind={mine ? 'Tu bestia negra' : 'Su bestia negra'}
                                         main={`${teams.worst.name} · ${teams.worst.correct} de ${teams.worst.appearances}`}
                                         foot={`${pct(teams.worst.accuracy)} de acierto parcial`}
                                     />
@@ -889,45 +871,44 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Comparar
+//  Cara a cara
 // ═══════════════════════════════════════════════════════════════════════════
 
-function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, themeName, getAvatarSrc, onPick, onScope }) {
-    const pickers = (which, value) => (
-        <Select
-            aria-label={which === 'a' ? 'Primer jugador' : 'Segundo jugador'}
-            className="w-44 max-w-full"
-            value={value || null}
-            onChange={(v) => onPick(which, v)}
-            options={conHuerfana(
-                players.map(p => ({ value: p.user.id, label: p.user.username })),
-                value
-            )}
-        />
-    );
+const RED = { mark: 'var(--pg-primary)', text: 'var(--pg-primary-ink)' };
+const BLUE = { mark: 'var(--pg-chart-1)', text: 'var(--pg-chart-text-1)' };
 
-    // Los dos huecos con su «VS»; con datos, cada uno lleva además quién es.
-    const versus = (left, right) => (
-        <div className="mb-4.5 grid items-center gap-3.5 min-[901px]:grid-cols-[1fr_auto_1fr]">
-            <div className="flex min-w-0 flex-wrap items-center gap-3">{left}</div>
-            <span className="pg-title text-lg text-primary-ink">VS</span>
-            <div className="flex min-w-0 flex-wrap items-center gap-3 min-[901px]:flex-row-reverse min-[901px]:text-right">{right}</div>
-        </div>
-    );
-    const who = (p) => (
-        <>
-            <Face user={p.user} getAvatarSrc={getAvatarSrc} size={48} />
-            <div className="min-w-0">
-                <div className="text-base font-extrabold text-ink">{p.user.username}</div>
-                <Cap>{p.rank}.º · {num(p.pointsOfficial)} pts</Cap>
+function TabComparar({ detail, detailFailed, players, rounds, aId, bId, meId, scope, getAvatarSrc, onPick, onDuel, onScope }) {
+    const side = (which, value) => {
+        const p = players.find(x => x.user.id === value);
+        return (
+            <div className="grid min-w-0 justify-items-center gap-2 text-center">
+                {p && <Face user={p.user} getAvatarSrc={getAvatarSrc} size={64} />}
+                <Select
+                    aria-label={which === 'a' ? 'Primer jugador' : 'Segundo jugador'}
+                    className="w-full max-w-56"
+                    value={value || null}
+                    onChange={(v) => onPick(which, v)}
+                    options={conHuerfana(
+                        players.map(x => ({ value: x.user.id, label: x.user.username })),
+                        value
+                    )}
+                />
+                {p && <Cap>{placeOf(players, p)}.º · {num(p.pointsOfficial)} pts</Cap>}
             </div>
-        </>
+        );
+    };
+    const versus = (
+        <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+            {side('a', aId)}
+            <span className="pg-title text-lg text-primary-ink">VS</span>
+            {side('b', bId)}
+        </div>
     );
 
     if (aId === bId) {
         return (
             <Panel>
-                {versus(pickers('a', aId), pickers('b', bId))}
+                {versus}
                 <p className="m-0 py-6 text-center text-sm text-ink-soft">Elige dos jugadores distintos.</p>
             </Panel>
         );
@@ -936,7 +917,7 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
     if (detailFailed) {
         return (
             <Panel>
-                {versus(pickers('a', aId), pickers('b', bId))}
+                {versus}
                 <EmptyState
                     title="Uno de los dos no tiene datos en este ámbito"
                     detail={scope && scope.type === 'league'
@@ -950,17 +931,24 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
     }
 
     if (!detail || detail.kind !== 'comparar') {
-        return <Panel><Skeleton lines={6} /></Panel>;
+        return <Panel>{versus}<Skeleton lines={6} /></Panel>;
     }
 
-    const { a, b, headToHead, byLeague, divergent, questionsHeadToHead: qh } = detail;
-    const pair = distinctColorsFor([a.user.id, b.user.id], allIds, themeName);
-    const ca = pair[a.user.id];
-    const cb = pair[b.user.id];
+    const { a, b, headToHead, divergent, questionsHeadToHead: qh } = detail;
+    const ra = rounds.byId[a.user.id];
+    const rb = rounds.byId[b.user.id];
+    const duels = ra && rb ? rounds.labels.map((label, j) => ({ label, a: ra.pts[j], b: rb.pts[j] })) : [];
+    const winsA = duels.filter(d => d.a > d.b).length;
+    const winsB = duels.filter(d => d.b > d.a).length;
+    const ties = duels.length - winsA - winsB;
+    // Solo se reta a otro, y solo quien mira.
+    const rival = a.user.id === meId ? b.user : b.user.id === meId ? a.user : null;
 
     const metrics = [
-        { label: 'Acierto', a: a.accuracy, b: b.accuracy, format: pct },
-        { label: 'Parcial', a: a.partialAccuracy, b: b.partialAccuracy, format: pct },
+        { label: 'Puntos', a: a.pointsOfficial, b: b.pointsOfficial, format: num },
+        { label: 'Marcadores', a: a.accuracy, b: b.accuracy, format: pct },
+        { label: 'Ganadores', a: a.partialAccuracy, b: b.partialAccuracy, format: pct },
+        ...(ra && rb && ra.last !== null ? [{ label: 'En racha', a: ra.last, b: rb.last, format: (v) => dec(v, 1) }] : []),
         { label: 'Pts / pred', a: a.pointsPerPrediction, b: b.pointsPerPrediction, format: (v) => dec(v) },
         { label: 'Mejor pleno', a: a.bestRun, b: b.bestRun, format: num },
         { label: 'Plenos', a: a.plenos, b: b.plenos, format: num },
@@ -978,35 +966,56 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
     return (
         <>
             <Panel>
-                {versus(<>{who(a)}{pickers('a', aId)}</>, <>{who(b)}{pickers('b', bId)}</>)}
+                {versus}
+
+                {duels.length > 0 && (
+                    <>
+                        <div className="mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
+                            <b className="pg-title text-[clamp(48px,9vw,80px)] leading-none text-ink">{winsA}</b>
+                            <Cap className="!text-sm">{ties ? `${ties} ${ties > 1 ? 'empates' : 'empate'}` : rounds.units}</Cap>
+                            <b className="pg-title text-[clamp(48px,9vw,80px)] leading-none text-ink">{winsB}</b>
+                        </div>
+                        <Cap>Quién ganó cada {rounds.unit}</Cap>
+                        <ol className={cx('m-0 mb-5 mt-2 grid list-none gap-1.5 p-0', rounds.unit === 'jornada' ? 'grid-cols-[repeat(auto-fit,minmax(58px,1fr))]' : 'grid-cols-[repeat(auto-fit,minmax(130px,1fr))]')}>
+                            {duels.map((d, j) => (
+                                <li
+                                    key={`${d.label}-${j}`}
+                                    title={d.label}
+                                    className={cx('min-w-0 rounded-[7px] px-1.5 py-1.5 text-center', d.a > d.b ? 'bg-primary text-on-primary' : d.b > d.a ? 'bg-chart-1 text-[#0f0d15]' : 'bg-raised text-ink')}
+                                >
+                                    <span className="block truncate text-[11px] font-semibold">{d.label}</span>
+                                    <b className="text-sm font-extrabold tabular-nums">{d.a}–{d.b}</b>
+                                    <span className="sr-only">{d.a === d.b ? 'empate' : `gana ${d.a > d.b ? a.user.username : b.user.username}`}</span>
+                                </li>
+                            ))}
+                        </ol>
+                    </>
+                )}
+
                 <KpiGrid tres>
                     <KpiTile label="Partidos en común" value={num(headToHead.together)}
                              foot="ambos enviasteis predicción" />
-                    <KpiTile hero label="Duelo directo" value={`${headToHead.aBetter} – ${headToHead.bBetter}`}
+                    <KpiTile hero label="Partido a partido" value={`${headToHead.aBetter} – ${headToHead.bBetter}`}
                              foot={`${headToHead.draws} empates`} />
                     <KpiTile label="Coincidencia de voto" value={pct(headToHead.agreement)}
                              foot={`${headToHead.sameVote} de ${headToHead.together}`} />
                 </KpiGrid>
+
+                {rival && (
+                    <div className="mt-5 flex justify-center">
+                        <Button variant="primary" icon={<Swords size={16} />} onClick={() => onDuel(rival.id)}>Retar a {rival.username}</Button>
+                    </div>
+                )}
             </Panel>
 
             <div className={TWO}>
                 <Panel>
-                    <PanelHead title="Métrica a métrica" caption="▲ marca quién gana cada una · los números llevan la magnitud" />
+                    <PanelHead title="Por qué" caption="▲ marca quién gana cada una · los números llevan la magnitud" />
                     {metrics.map(m => (
                         <CompareRow key={m.label} label={m.label} a={m.a} b={m.b}
-                                    colorA={ca.mark} colorB={cb.mark} format={m.format} />
+                                    colorA={RED.mark} colorB={BLUE.mark} format={m.format} />
                     ))}
 
-                    {byLeague.length > 0 && (
-                        <>
-                            <Divider className="my-4.5" />
-                            <PanelHead className="mb-2.5" title="Competición a competición" />
-                            {byLeague.map(l => (
-                                <CompareRow key={l.leagueId} label={l.name.slice(0, 14)} a={l.a} b={l.b}
-                                            colorA={ca.mark} colorB={cb.mark} format={num} />
-                            ))}
-                        </>
-                    )}
                 </Panel>
 
                 <Panel>
@@ -1038,7 +1047,7 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
                                 {
                                     key: 'diff', title: 'Dif.', align: 'right',
                                     render: (_, d) => (
-                                        <span className="font-extrabold text-(color:--c)" style={{ '--c': d.diff > 0 ? ca.text : cb.text }}>
+                                        <span className="font-extrabold text-(color:--c)" style={{ '--c': d.diff > 0 ? RED.text : BLUE.text }}>
                                             {d.diff > 0 ? `+${d.diff}` : d.diff}
                                         </span>
                                     ),

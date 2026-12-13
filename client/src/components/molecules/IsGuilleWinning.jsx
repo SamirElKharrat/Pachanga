@@ -17,37 +17,15 @@ const prefersReducedMotion = () => {
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 };
 
-/** Lo que dice la página según cómo le vaya. Guillermo sonríe en las dos. */
-const quoteFor = (isWinning, stats) => {
-    if (isWinning === 'SÍ') {
-        return stats ? `Va primero en ${stats.leagueName}. Mírale qué contento.` : 'Mírale qué contento.';
-    }
-    return stats
-        ? `Va ${stats.position}.º en ${stats.leagueName}. Sonríe igual: eso no se lo quita nadie.`
-        : 'Sonríe igual: eso no se lo quita nadie.';
-};
-
-/** La línea de datos: puesto y distancia con el líder. */
-const gapFor = (stats) => {
-    if (!stats) return null;
-    if (stats.position === 1) {
-        return stats.gap > 0 ? `1.º de ${stats.total}, ${stats.gap} ${stats.gap === 1 ? 'punto' : 'puntos'} por delante` : `1.º de ${stats.total} · ${stats.points} puntos`;
-    }
-    if (stats.gap === 0) return `${stats.position}.º de ${stats.total}, empatado a puntos con ${stats.leaderName || 'el líder'}`;
-    return `${stats.position}.º de ${stats.total}, a ${stats.gap} ${stats.gap === 1 ? 'punto' : 'puntos'} de ${stats.leaderName || 'el líder'}`;
-};
-
 /**
  * ¿Está ganando Guille? Al entrar, «Calculando el destino de Guille...» con una barra
- * que se llena (1,8 s) y después el SÍ o NO gigante, con su puesto y la diferencia con
- * el líder. Con movimiento reducido, la respuesta sale directa.
+ * que se llena (1,8 s) y después el SÍ o NO gigante, sin nada más debajo. Con movimiento
+ * reducido, la respuesta sale directa.
  */
 const IsGuilleWinning = () => {
     const [isWinning, setIsWinning] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    // Puesto, puntos, liga y distancia con el líder. Null si no hay liga con gente.
-    const [stats, setStats] = useState(null);
     // El suspense dura lo mismo aunque la API conteste antes.
     const [reduced] = useState(prefersReducedMotion);
     const [suspense, setSuspense] = useState(() => !prefersReducedMotion());
@@ -100,22 +78,6 @@ const IsGuilleWinning = () => {
                 // Sort by points descending
                 const sorted = [...participants].sort((a, b) => (b.points || 0) - (a.points || 0));
 
-                const position = sorted.findIndex(p => p.user_id === GUILLE_ID) + 1;
-                if (position > 0) {
-                    const points = sorted[position - 1].points || 0;
-                    const leader = sorted[0];
-                    const second = sorted[1];
-                    setStats({
-                        position,
-                        points,
-                        total: sorted.length,
-                        leagueName: currentLeague.name,
-                        // Si es líder, la ventaja sobre el segundo; si no, lo que le falta.
-                        gap: position === 1 ? points - (second?.points || 0) : (leader.points || 0) - points,
-                        leaderName: leader.User?.username,
-                    });
-                }
-
                 // Check if the top one is Guille
                 if (sorted[0].user_id === GUILLE_ID) {
                     setIsWinning('SÍ');
@@ -155,7 +117,6 @@ const IsGuilleWinning = () => {
     }
 
     const yes = isWinning === 'SÍ';
-    const gap = gapFor(stats);
 
     return (
         <div className="flex min-h-[70vh] items-center justify-center px-4 py-8">
@@ -182,14 +143,6 @@ const IsGuilleWinning = () => {
                     )}
                 >
                     {isWinning}
-                </p>
-                {gap && (
-                    <p className="m-0 rounded-chip border-2 border-line bg-raised px-3 py-1 text-sm font-bold text-ink tabular-nums">
-                        {gap}
-                    </p>
-                )}
-                <p className="m-0 max-w-[40ch] text-[17px] leading-normal text-ink-soft [text-wrap:balance]">
-                    {quoteFor(isWinning, stats)}
                 </p>
             </section>
         </div>

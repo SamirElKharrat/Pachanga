@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
 import { refreshCoins } from '../../../hooks/useCoins';
@@ -58,6 +59,8 @@ export default function RoundDuel({ league, round }) {
     const [rivalId, setRivalId] = useState(null);
     const [kind, setKind] = useState('points');
     const [stake, setStake] = useState(1);
+    const [params, setParams] = useSearchParams();
+    const askedRival = Number(params.get('retar')) || null;
 
     const enabled = Boolean(league?.cards_enabled && league?.id && round?.roundId);
 
@@ -104,6 +107,21 @@ export default function RoundDuel({ league, round }) {
             })
             .sort((a, b) => Number(b.suggested) - Number(a.suggested));
     }, [players, me, data]);
+
+    // Desde «Cara a cara» se llega con ?retar=<id>: abre la ventana con ese rival puesto.
+    useEffect(() => {
+        if (!askedRival || !round || (enabled && (!data || !me))) return;
+        const target = options.find(o => o.value === askedRival && !o.disabled);
+        if (enabled && data.canChallenge && !data.current && target) {
+            setRivalId(askedRival);
+            setKind('points');
+            setStake(data.stakes.points[0]);
+            setOpen(true);
+        } else {
+            showAlert('info', 'Ahora mismo no puedes retarle: ya hay un duelo, la jornada ha empezado o no juega esta liga.');
+        }
+        setParams(prev => { const next = new URLSearchParams(prev); next.delete('retar'); return next; }, { replace: true });
+    }, [askedRival, round, enabled, data, me, options, setParams]);
 
     if (!enabled || !data) return null;
 

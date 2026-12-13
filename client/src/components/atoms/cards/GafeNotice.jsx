@@ -4,9 +4,8 @@ import { API } from '../../../services/api';
 import { useTheme } from '../../../context/ThemeContext';
 import { matchName } from '../../../utils/cards';
 import { Button, cx } from '../../ui';
+import { CardFace } from './CardArt';
 import '../css/gafe-notice.css';
-
-const BOLT = <path d="M13 2L4 14h7l-1 8 9-12h-7z" />;
 
 /** Lo que dura la «señal perdida» antes de que caiga la carta. */
 const NOISE_MS = 900;
@@ -29,6 +28,9 @@ function texts(n) {
     }
     if (n.state === 'miss' && n.rebounded) {
         return { title: 'Tu Espejo ha devuelto el Gafe', sub: <>{who} te lo echó en {match} y le ha rebotado a él</> };
+    }
+    if (n.state === 'miss' && n.locked) {
+        return { title: 'Tu Candado ha parado el Gafe', sub: <>{who} te lo echó en {match} y no ha podido contigo</> };
     }
     if (n.state === 'miss') {
         return { title: 'Te has librado del Gafe', sub: <>{who} te lo echó en {match} y acertaste</> };
@@ -106,16 +108,16 @@ export default function GafeNotice() {
             ) : (
                 <div className="relative flex max-w-[440px] flex-col items-center gap-7 text-center" key={current.id}>
                     <div className="gn-card" aria-hidden="true">
-                        <div className="gn-tint" />
-                        <span className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-rar-raro">Rara</span>
-                        <span className="gn-emb"><svg viewBox="0 0 24 24">{BOLT}</svg></span>
-                        <span className="pg-title mt-auto text-2xl text-ink">Gafe</span>
-                        <svg className="gn-crack" viewBox="0 0 116 162" preserveAspectRatio="none">
-                            <path d="M58 70 L48 50 L52 30 L40 8" />
-                            <path d="M58 70 L74 86 L70 110 L86 140" />
-                            <path d="M58 70 L30 84 L18 112" />
-                            <path d="M58 70 L88 60 L108 40" />
-                        </svg>
+                        <CardFace cardKey="gafe" rarity="raro" label="Gafe" text="Si tu rival falla, pierde 2." className="text-left" />
+                        <div className="gn-marks">
+                            <div className="gn-tint" />
+                            <svg className="gn-crack" viewBox="0 0 116 162" preserveAspectRatio="none">
+                                <path d="M58 70 L48 50 L52 30 L40 8" />
+                                <path d="M58 70 L74 86 L70 110 L86 140" />
+                                <path d="M58 70 L30 84 L18 112" />
+                                <path d="M58 70 L88 60 L108 40" />
+                            </svg>
+                        </div>
                     </div>
                     <div className="gn-msg flex flex-col items-center gap-1.5">
                         {current.league?.name && <div className="text-xs font-bold uppercase tracking-[0.1em] text-ink-soft">{current.league.name}</div>}

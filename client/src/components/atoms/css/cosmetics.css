@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════ */
 /*                                 COSMÉTICOS                                  */
 /* ═══════════════════════════════════════════════════════════════════════════ */
-/* Marcos de avatar, colores de nombre y títulos de la tienda (server/utils/shop.js).
+/* Marcos de avatar, colores de nombre y banners de la tienda (server/utils/shop.js).
    La clase de cada uno es su id del catálogo: un id no se cambia nunca.
 
    Se pintan en listas largas como la clasificación, así que no pueden pesar: solo se
@@ -118,16 +118,3 @@
   .frame_arcoiris::before, .cos-name.color_arcoiris,
   .frame_flame::before, .cos-name.color_flame { animation: none; }
 }
-
-/* ── Títulos ── */
-.cos-title {
-  display: inline-block; max-width: 100%;
-  font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em;
-  color: var(--pg-rar-leg);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  vertical-align: middle;
-}
-/* En claro el dorado se queda corto sobre los banners. */
-[data-theme="light"] .cos-title { color: color-mix(in srgb, var(--pg-rar-leg) 75%, var(--pg-ink)); }
-.cos-title::before { content: "« "; opacity: 0.6; }
-.cos-title::after { content: " »"; opacity: 0.6; }

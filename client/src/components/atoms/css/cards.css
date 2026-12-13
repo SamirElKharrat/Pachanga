@@ -18,79 +18,73 @@
   .cards-note { font-size: 12.5px; color: var(--pg-ink-soft); }
   .cards-note b { color: var(--pg-ink); }
 
-  /* ── Una carta (diseño «Naipe») ──
-     Vertical, como una carta de baraja: rareza arriba, emblema en el centro, nombre
-     abajo. Borde y sombra dura del color de su rareza. El hover solo mueve (transform). */
-  .cards-hand { display: grid; grid-template-columns: repeat(3, minmax(0, 160px)); gap: 14px; }
+  /* ── Una carta: el cromo ──
+     Papel crema, filo negro y sombra dura del color de su rareza. Es un dibujo, así que
+     sus colores van fijos y se ve igual en todos los temas. El hover solo mueve. */
+  .cromo-comun { --cr: #8b8599; --cr-ink: #4b4658; }
+  .cromo-poco { --cr: #34b878; --cr-ink: #0a5f3c; }
+  .cromo-raro { --cr: #3f8fd6; --cr-ink: #174f86; }
+  .cromo-epico { --cr: #9468f0; --cr-ink: #4c2a98; }
+  .cromo-leg { --cr: #f0b21e; --cr-ink: #6e4e00; }
+
+  .cards-hand, .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 22px 18px; }
   .card-tile {
-    position: relative;
-    height: 200px; max-width: 100%;
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
-    padding: 12px 10px;
-    border: 2px solid var(--rc, var(--pg-line));
-    border-radius: 12px;
-    box-shadow: 4px 4px 0 var(--rc, var(--pg-line));
-    background: linear-gradient(165deg, var(--pg-raised), var(--pg-card) 70%);
-    color: var(--pg-ink); font: inherit; text-align: center;
-    cursor: pointer;
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    position: relative; min-width: 0; height: 100%;
+    container-type: inline-size; /* el nombre se ajusta al ancho de la carta */
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+    padding: 0 0 8px;
+    border: 7px solid #fff6e3; border-radius: 14px;
+    box-shadow: 0 0 0 2px #17151f, 5px 6px 0 2px var(--cr);
+    background: #fff6e3; color: #17151f;
+    font: inherit; text-align: left;
+    transition: transform 0.18s ease;
   }
-  .card-tile:hover:not(:disabled, .is-static, .empty) { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--rc); }
-  .card-tile:focus-visible { outline: 3px solid var(--pg-primary); outline-offset: 3px; }
-  .card-tile.on { box-shadow: 0 0 0 3px var(--pg-card), 0 0 0 6px var(--rc); }
-  .card-tile:disabled { cursor: not-allowed; opacity: 0.45; }
-  .card-tile.is-static { cursor: default; }
-  .card-tile.empty { cursor: default; justify-content: center; border: 2px dashed var(--pg-line); background: none; box-shadow: none; color: var(--pg-ink-soft); font-size: 12.5px; }
+  button.card-tile { cursor: pointer; }
+  button.card-tile:hover:not(:disabled) { transform: translate(-2px, -3px) rotate(-1deg); }
+  .card-tile:focus-visible { outline: 3px solid var(--pg-primary); outline-offset: 5px; }
+  .card-tile.on { outline: 4px solid var(--pg-primary); outline-offset: 4px; }
+  .card-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 
-  .card-rar { align-self: stretch; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; text-align: left; color: var(--rc); }
+  .card-art { position: relative; display: block; align-self: stretch; aspect-ratio: 200 / 160; overflow: hidden; border: 2px solid #17151f; border-radius: 8px; background: var(--cr); }
+  .card-art > svg { display: block; width: 100%; height: 100%; }
+  .card-tile > b {
+    position: relative; z-index: 1; max-width: calc(100% - 4px); margin: -20px 0 2px 2px; padding: 6px 9px;
+    border-radius: 5px; background: #17151f; color: #fff6e3; transform: rotate(-2deg);
+    font-family: var(--pg-font-title); font-weight: var(--pg-title-weight); font-size: clamp(13px, 9.6cqi, 18px); line-height: 1.05;
+    letter-spacing: var(--pg-title-track); text-transform: var(--pg-title-case); overflow-wrap: anywhere;
+  }
+  .card-text { padding: 0 6px; font-size: 13.5px; line-height: 1.35; }
+  .card-rar { margin-top: auto; padding: 0 6px; font-size: 12.5px; font-weight: 800; color: var(--cr-ink); }
+  .card-count { position: absolute; z-index: 2; right: -12px; top: -12px; min-width: 34px; padding: 5px 8px; border: 2px solid #17151f; border-radius: 999px; background: #ffc83d; font-size: 14px; font-weight: 800; line-height: 1; text-align: center; transform: rotate(6deg); }
   .card-gem { flex: none; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); background: var(--rc); }
-  .card-count { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--pg-on-accent); background: var(--pg-accent); }
-  .card-tile .card-tag { font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--pg-ink-soft); }
+  .cards-empty { grid-column: 1 / -1; padding: 22px 16px; border: 2px dashed var(--pg-line); border-radius: 12px; text-align: center; font-size: 13px; color: var(--pg-ink-soft); }
 
-  .card-emb {
-    flex: none; width: 60px; height: 60px; margin-top: 4px;
-    display: grid; place-items: center;
-    border: 2px solid var(--rc, currentColor); border-radius: 50%;
-    color: var(--rc);
-    background: color-mix(in srgb, var(--pg-canvas) 55%, transparent);
-  }
-  .card-ico { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .card-x2 { font-family: var(--pg-font-title); font-weight: var(--pg-title-weight); font-size: 21px; line-height: 1; }
+  /* El dibujo en pequeño */
+  .card-emb { flex: none; display: block; width: 62px; height: 50px; overflow: hidden; border: 2px solid var(--pg-edge); border-radius: 9px; }
+  .card-emb > svg { display: block; width: 100%; height: 100%; }
 
-  .card-tile b {
-    margin-top: auto;
-    font-family: var(--pg-font-title); font-weight: var(--pg-title-weight);
-    font-size: 16px; line-height: 1.1;
-    letter-spacing: var(--pg-title-track); text-transform: var(--pg-title-case);
-  }
-  .card-tile p {
-    margin: 0; min-height: 2.7em; font-size: 11.5px; line-height: 1.35; color: var(--pg-ink-soft);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  .card-tile p.card-why { color: var(--pg-warning); font-weight: 700; }
-
-  /* En el móvil caben 3 en fila sin la descripción, que sale al elegir la carta. */
   @media (max-width: 576px) {
-    .cards-hand { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .card-tile { height: 168px; padding: 10px 6px; }
-    .card-tile p:not(.card-why) { display: none; }
-    .card-rar { font-size: 10px; letter-spacing: 0; }
-    .card-emb { width: 48px; height: 48px; }
-    .card-ico { width: 22px; height: 22px; }
-    .card-x2 { font-size: 17px; }
-    .card-tile b { font-size: 14px; }
+    .cards-hand, .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+    .card-tile { border-width: 5px; }
+    .card-tile > b { padding: 5px 7px; margin-top: -17px; }
+    .card-text { padding: 0 4px; font-size: 12.5px; }
+    .card-rar { padding: 0 4px; }
   }
 
-  /* ═══ Lámina holográfica: SOLO para lo legendario ═══
-     Dos usos:
-       · superficie: la carta entera. Las `.card-tile.rar-leg` la llevan solas; para otra
-         cosa, `.pg-holo`.
-       · marco: un <HoloFrame /> (cards/CardArt) dentro de una caja con `relative
-         isolate`: solo se ve el filo, así el cosmético de dentro se sigue leyendo.
-     La banda irisada va en ::before, al triple de ancho, y se desliza con transform (no
-     con background-position, que obligaría a repintar). El brillo blanco sigue al ratón
-     con --mx / --my (cards/holo.js). Con «reducir movimiento», quieta. */
-  .pg-holo, .card-tile.rar-leg, .pg-holo-frame {
+  /* Lo legendario brilla: una banda irisada cruza el dibujo */
+  .cromo-leg > .card-art::after {
+    content: ""; position: absolute; inset: -40%; pointer-events: none;
+    background: linear-gradient(115deg, transparent 42%, #ff9de088 47%, #fff9 50%, #8ff0ff88 53%, transparent 58%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cromo-leg > .card-art::after { animation: cromo-shine 4s linear infinite; }
+  }
+
+  /* ═══ Filo holográfico: marcos y colores animados de la tienda ═══
+     Un <HoloFrame /> (cards/CardArt) dentro de una caja con `relative isolate`: solo se ve
+     el filo, así el cosmético de dentro se sigue leyendo. La banda irisada va en ::before,
+     al triple de ancho, y se desliza con transform. Con «reducir movimiento», quieta. */
+  .pg-holo-frame {
     --holo: linear-gradient(115deg,
       color-mix(in srgb, var(--pg-fallo) 55%, white) 0%,
       color-mix(in srgb, var(--pg-rar-leg) 60%, white) 16%,
@@ -103,7 +97,7 @@
     isolation: isolate;
   }
   /* En claro los tokens son más oscuros: más blanco, para que la lámina brille igual. */
-  [data-theme="light"] :is(.pg-holo, .card-tile.rar-leg, .pg-holo-frame) {
+  [data-theme="light"] .pg-holo-frame {
     --holo: linear-gradient(115deg,
       color-mix(in srgb, var(--pg-fallo) 32%, white) 0%,
       color-mix(in srgb, var(--pg-accent) 75%, white) 16%,
@@ -113,30 +107,16 @@
       color-mix(in srgb, var(--pg-fallo) 32%, white) 80%,
       color-mix(in srgb, var(--pg-accent) 75%, white) 100%);
   }
-  .pg-holo { position: relative; }
-  .pg-holo::before, .card-tile.rar-leg::before, .pg-holo-frame::before {
+  .pg-holo-frame::before {
     content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 300%;
     background: var(--holo);
   }
-  .pg-holo::after, .card-tile.rar-leg::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(circle at var(--mx, 30%) var(--my, 20%), color-mix(in srgb, white 75%, transparent), transparent 45%);
-    mix-blend-mode: soft-light;
-  }
-  /* Sobre la lámina, todo en tinta */
-  .card-tile.rar-leg, .card-tile.rar-leg :is(.card-rar, .card-tag, p, p.card-why) { color: var(--pg-on-accent); }
-  .card-tile.rar-leg .card-gem { background: var(--pg-on-accent); }
-  .card-tile.rar-leg .card-count { color: var(--pg-accent); background: var(--pg-on-accent); }
-  .card-tile.rar-leg .card-emb { color: var(--pg-accent); background: var(--pg-on-accent); border-color: var(--pg-on-accent); }
-
   .pg-holo-frame { position: absolute; inset: -2px; z-index: -1; border-radius: inherit; pointer-events: none; }
   .pg-holo-frame::after { content: ""; position: absolute; inset: 4px; border-radius: 10px; background: var(--pg-card); }
 
   @media (prefers-reduced-motion: no-preference) {
-    .pg-holo::before, .card-tile.rar-leg::before, .pg-holo-frame::before { animation: pg-holo 4.5s ease-in-out 2 alternate; }
-    :is(.pg-holo, .card-tile.rar-leg):hover::before, :hover > .pg-holo-frame::before { animation-iteration-count: infinite; }
-    /* Se inclina hacia el ratón */
-    .card-tile.rar-leg[data-tilt]:hover { transform: perspective(700px) rotateY(var(--ry, 0deg)) rotateX(var(--rx, 0deg)); }
+    .pg-holo-frame::before { animation: pg-holo 4.5s ease-in-out 2 alternate; }
+    :hover > .pg-holo-frame::before { animation-iteration-count: infinite; }
   }
 
   /* ── Cartas de la jornada en Inicio: la cinta y el panel ── */
@@ -180,13 +160,6 @@
   /* ── Formulario para jugar ── */
   .card-play-form { margin-top: 14px; padding: 12px; border: 2px solid var(--pg-line); border-radius: 12px; background: var(--pg-raised); display: flex; flex-direction: column; gap: 10px; }
 
-  /* ── Reparto del Chivato ── */
-  .share { display: flex; flex-direction: column; gap: 6px; }
-  .share-row { display: grid; grid-template-columns: 54px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: 12.5px; }
-  .share-row b { font-weight: 700; }
-  .share-bar { height: 10px; border: 1.5px solid var(--pg-line); border-radius: 999px; background: var(--pg-field); overflow: hidden; }
-  .share-bar span { display: block; height: 100%; background: var(--pg-accent); }
-  .share-row small { text-align: right; color: var(--pg-ink-soft); font-variant-numeric: tabular-nums; }
 
   /* ── Jugadas ── */
   .plays { display: flex; flex-direction: column; }
@@ -212,17 +185,16 @@
 
   /* ── Tus cartas de la jornada, en Inicio (MyRoundCards) ── */
   .mrc-play { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; padding: 3px 10px 3px 3px; border: 2px solid var(--rc, var(--pg-line)); border-radius: 999px; background: var(--pg-raised); font-size: 13px; line-height: 1.3; }
-  .mrc-play .card-emb { width: 26px; height: 26px; margin: 0; flex: none; }
-  .mrc-play .card-ico { width: 14px; height: 14px; }
-  .mrc-play .card-x2 { font-size: 11px; }
+  .mrc-play .card-emb { width: 30px; height: 26px; border-width: 1.5px; border-radius: 999px; }
   .mrc-play b { color: var(--pg-ink); white-space: nowrap; }
   .mrc-play small { min-width: 0; font-size: 13px; color: var(--pg-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   @media (prefers-reduced-motion: reduce) {
     .card-tile, .rr-chip { transition: none; }
-    .card-tile:hover:not(:disabled, .is-static, .empty), .rr-chip:hover { transform: none; }
+    button.card-tile:hover:not(:disabled), .rr-chip:hover { transform: none; }
   }
 }
 
 /* La banda mide el 300 %: de enseñar su primer tercio al último. */
 @keyframes pg-holo { from { transform: translateX(0); } to { transform: translateX(-66.66%); } }
+@keyframes cromo-shine { from { transform: translateX(-60%); } to { transform: translateX(60%); } }

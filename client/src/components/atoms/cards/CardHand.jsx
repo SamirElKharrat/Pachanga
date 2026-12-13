@@ -3,32 +3,9 @@ import { Zap } from 'lucide-react';
 import { Button, Card, Empty, Popconfirm, Select, Skeleton } from '../../ui';
 import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
-import { isRoundAim, matchName, matchStarted, needsTarget, playEffectText, RARITY_LABEL } from '../../../utils/cards';
-import { CardEmblem } from './CardArt';
-import { holoPointer } from './holo';
+import { COMBO_MATCHES, isRoundAim, matchName, matchStarted, needsTarget, playDetail, playEffectText, SECOND_SCORES, teamsIn } from '../../../utils/cards';
+import { CardFace } from './CardArt';
 import '../css/cards.css';
-
-/** El reparto de votos que enseña el Chivato. */
-function Share({ share, match }) {
-    if (!share) return null;
-    const teams = match?.Teams || [];
-    return (
-        <div className="share" role="group" aria-label="Reparto de votos">
-            {teams.map(team => {
-                const n = share.byTeam?.[team.id] || 0;
-                const pct = share.total ? Math.round((n / share.total) * 100) : 0;
-                return (
-                    <div className="share-row" key={team.id}>
-                        <b>{team.acronym || team.name}</b>
-                        <div className="share-bar"><span style={{ width: `${pct}%` }} /></div>
-                        <small>{pct} %</small>
-                    </div>
-                );
-            })}
-            <span className="cards-note">{share.total} {share.total === 1 ? 'voto' : 'votos'} hasta ahora</span>
-        </div>
-    );
-}
 
 /**
  * «Tus cartas» en Predicciones: la mano de esta liga, jugar una carta en la jornada
@@ -50,8 +27,10 @@ export default function CardHand({ league, round }) {
     const [selected, setSelected] = useState(null);
     const [matchId, setMatchId] = useState(null);
     const [targetId, setTargetId] = useState(null);
+    const [teamId, setTeamId] = useState(null);
+    const [score, setScore] = useState(null);       // 'equipo|2-1'
+    const [comboIds, setComboIds] = useState([]);
     const [busy, setBusy] = useState(false);
-    const [share, setShare] = useState(null);
 
     const load = useCallback(async () => {
         if (!league?.id || !round?.roundId) return;
@@ -74,15 +53,21 @@ export default function CardHand({ league, round }) {
     }, [league?.id, round?.roundId]);
 
     useEffect(() => { load(); }, [load]);
+    /** Elegir una carta (o ninguna), con lo demás por elegir. */
+    const choose = (id, match = null) => {
+        setSelected(id); setMatchId(match); setTargetId(null); setTeamId(null); setScore(null); setComboIds([]);
+    };
     // Cambiar de jornada deja la elección a medias sin sentido.
-    useEffect(() => { setSelected(null); setMatchId(null); setTargetId(null); setShare(null); }, [round?.roundId]);
+    useEffect(() => { choose(null); }, [round?.roundId]);
 
     const roundPlays = useMemo(() => (hand?.plays || []).filter(p => p.round_id === round?.roundId), [hand, round]);
     const active = roundPlays.filter(p => p.status === 'active');
     const perRound = hand?.effectsPerRound ?? 2;
     const effectsUsed = active.filter(p => p.card.limited).length;
-    const familiesUsed = new Set(active.map(p => p.family || p.key));
+    const used = new Set(active.map(p => p.key));
     const openMatches = matches.filter(m => !matchStarted(m));
+    /** Los partidos en los que vale una carta (la Segunda opinión no tiene sentido en un BO1). */
+    const matchesFor = (aim) => (aim === 'score' ? openMatches.filter(m => SECOND_SCORES[m.format]) : openMatches);
     const roundStarted = matches.length === 0 || matches.some(m => matchStarted(m));
 
     // La mano, agrupada: las iguales juntas («Gafe ×3») y cada carta gratis o del
@@ -106,16 +91,17 @@ export default function CardHand({ league, round }) {
 
     const canPlay = (s) => {
         const c = s.info;
-        if (familiesUsed.has(c.family || c.key)) return `Ya has jugado ${c.label} esta jornada`;
-        if (c.limited && effectsUsed >= perRound) return `Ya has jugado ${perRound} cartas esta jornada`;
+        if (used.has(c.key)) return `Ya has jugado ${c.label} esta jornada`;
+        if (c.limited && effectsUsed >= perRound) return `Ya has jugado ${perRound} cartas de puntos esta jornada`;
         if (s.free && c.round && c.round.id !== round?.roundId) return `Solo vale en la ${c.round.name || `jornada ${c.round.order}`}`;
         if (s.matchCard) {
             if (!c.match || c.match.round_id !== round?.roundId) return `Solo vale en ${matchName(c.match)}`;
             if (!openMatches.some(m => m.id === c.match.id)) return 'Su partido ya ha empezado';
         }
         if (isRoundAim(c.aim) && roundStarted) return 'La jornada ya ha empezado';
-        if (!isRoundAim(c.aim) && openMatches.length === 0) return 'No quedan partidos sin empezar';
-        return null;
+        if (!isRoundAim(c.aim) && matchesFor(c.aim).length === 0) return 'No quedan partidos donde jugarla';
+        if (c.aim === 'three' && openMatches.length < COMBO_MATCHES) return `Hacen falta ${COMBO_MATCHES} partidos sin empezar`;
+        return c.blocked || null;
     };
     const freeHere = slots.find(s => s.free && s.info.round?.id === round?.roundId);
     const left = Math.max(0, perRound - effectsUsed);
@@ -124,13 +110,15 @@ export default function CardHand({ league, round }) {
         setBusy(true);
         try {
             const body = { user_card_id: card.id };
-            if (isRoundAim(card.aim)) body.round_id = round.roundId;
+            if (isRoundAim(card.aim) || card.aim === 'three') body.round_id = round.roundId;
             else body.match_id = matchId;
+            if (card.aim === 'three') body.match_ids = comboIds;
+            if (card.aim === 'team') body.team_id = teamId;
+            if (card.aim === 'score') { const [w, sc] = score.split('|'); body.winner = Number(w); body.score = sc; }
             if (needsTarget(card.aim)) body.target_user_id = targetId;
-            const r = await API.post('/cards/play', body);
-            showAlert('success', `${card.label} jugada. Nadie la verá hasta que empiece ${isRoundAim(card.aim) ? 'la jornada' : 'su partido'}.`);
-            if (r.share) setShare({ ...r.share, matchId });
-            setSelected(null); setMatchId(null); setTargetId(null);
+            await API.post('/cards/play', body);
+            showAlert('success', `${card.label}, jugada. Nadie la verá hasta que empiece ${isRoundAim(card.aim) ? 'la jornada' : 'su partido'}.`);
+            choose(null);
             await load();
         } catch (error) {
             showAlert('error', error?.response?.data?.error || 'No se pudo jugar la carta');
@@ -139,9 +127,12 @@ export default function CardHand({ league, round }) {
         }
     };
 
-    const ready = card && (isRoundAim(card.aim)
-        ? (!needsTarget(card.aim) || targetId)
-        : (matchId && (!needsTarget(card.aim) || targetId)));
+    const ready = card && (card.aim === 'three' ? comboIds.length === COMBO_MATCHES
+        : (isRoundAim(card.aim) || matchId)
+            && (!needsTarget(card.aim) || targetId)
+            && (card.aim !== 'team' || teamId)
+            && (card.aim !== 'score' || score));
+    const chosenMatch = openMatches.find(m => m.id === matchId);
     const total = hand?.hand.length ?? 0;
 
     return (
@@ -157,37 +148,35 @@ export default function CardHand({ league, round }) {
                         {/* Lo que te queda esta jornada, una sola vez y no en cada carta */}
                         <div className={`cards-status${left === 0 ? ' done' : ''}`}>
                             {left === 0
-                                ? `Ya has jugado tus ${perRound} cartas de esta jornada.`
-                                : `Te ${left === 1 ? 'queda 1 carta' : `quedan ${left} cartas`} por jugar esta jornada (el Chivato y el Espejo aparte). Cada carta, una vez por jornada.`}
+                                ? `Ya has jugado tus ${perRound} cartas de puntos de esta jornada.`
+                                : `Te ${left === 1 ? 'queda 1 carta' : `quedan ${left} cartas`} de puntos por jugar esta jornada. Las que no dan puntos van aparte. Cada carta, una vez por jornada.`}
                             {freeHere && <span className="cards-status-free"> Tu carta gratis caduca si no la juegas en esta jornada.</span>}
                         </div>
 
                         <div className="cards-hand" role="group" aria-label="Tu mano">
                             {slots.length === 0 && (
-                                <div className="card-tile empty">Sin cartas. Envía la jornada completa para ganar una.</div>
+                                <div className="cards-empty">Sin cartas. Envía la jornada completa para ganar una.</div>
                             )}
                             {slots.map(s => {
                                 const c = s.info;
                                 const why = canPlay(s);
                                 return (
-                                    <button
+                                    <CardFace
                                         key={s.id}
+                                        as="button"
                                         type="button"
-                                        className={`card-tile rar-${c.rarity}${selected === s.id ? ' on' : ''}`}
+                                        className={selected === s.id ? 'on' : ''}
                                         aria-pressed={selected === s.id}
                                         disabled={Boolean(why) || busy}
-                                        title={why || c.description}
-                                        {...(c.rarity === 'leg' && !why ? holoPointer : {})}
-                                        onClick={() => { setSelected(selected === s.id ? null : s.id); setMatchId(s.matchCard ? c.match?.id ?? null : null); setTargetId(null); }}
-                                    >
-                                        <span className="card-rar">
-                                            <span>{s.free ? `Gratis · J${c.round?.order ?? '?'}` : s.matchCard ? 'Del partido' : RARITY_LABEL[c.rarity] || ''}</span>
-                                            {s.cards.length > 1 ? <span className="card-count">×{s.cards.length}</span> : <span className="card-gem" />}
-                                        </span>
-                                        <CardEmblem cardKey={c.key} />
-                                        <b>{c.label}</b>
-                                        <p>{s.matchCard ? `Solo en ${matchName(c.match)}` : c.short || c.description}</p>
-                                    </button>
+                                        title={why || undefined}
+                                        onClick={() => (selected === s.id ? choose(null) : choose(s.id, s.matchCard ? c.match?.id ?? null : null))}
+                                        cardKey={c.key}
+                                        rarity={c.rarity}
+                                        label={c.label}
+                                        count={s.cards.length}
+                                        text={c.blocked || (s.matchCard ? `${c.short} Solo en ${matchName(c.match)}.` : c.short)}
+                                        tag={s.free ? `Gratis · J${c.round?.order ?? '?'}` : s.matchCard ? 'Del partido' : undefined}
+                                    />
                                 );
                             })}
                         </div>
@@ -195,22 +184,62 @@ export default function CardHand({ league, round }) {
                         {card && (
                             <div className="card-play-form">
                                 <span className="cards-note"><b>{card.label}:</b> {card.description}</span>
-                                {!isRoundAim(card.aim) && (
+                                {!isRoundAim(card.aim) && card.aim !== 'three' && (
                                     <Select
                                         placeholder="¿En qué partido?"
                                         aria-label="¿En qué partido?"
                                         value={matchId}
-                                        onChange={setMatchId}
+                                        onChange={(v) => { setMatchId(v); setScore(null); }}
                                         disabled={card.source === 'match'}
-                                        options={openMatches
+                                        options={matchesFor(card.aim)
                                             .filter(m => card.source !== 'match' || m.id === card.match?.id)
                                             .map(m => ({ value: m.id, label: `${matchName(m)} · ${m.format}` }))}
                                     />
                                 )}
+                                {card.aim === 'score' && chosenMatch && (
+                                    <Select
+                                        placeholder="¿Qué marcador?"
+                                        aria-label="¿Qué marcador?"
+                                        value={score}
+                                        onChange={setScore}
+                                        options={chosenMatch.Teams.flatMap(t => SECOND_SCORES[chosenMatch.format].map(r => ({ value: `${t.id}|${r}`, label: `${r} para ${t.acronym || t.name}` })))}
+                                    />
+                                )}
+                                {card.aim === 'team' && (
+                                    <Select
+                                        placeholder="¿Con qué equipo?"
+                                        aria-label="¿Con qué equipo?"
+                                        value={teamId}
+                                        onChange={setTeamId}
+                                        searchable
+                                        options={teamsIn(matches).map(t => ({ value: t.id, label: t.name }))}
+                                    />
+                                )}
+                                {card.aim === 'three' && (
+                                    <div className="flex flex-wrap gap-2" role="group" aria-label={`Elige ${COMBO_MATCHES} partidos`}>
+                                        {openMatches.map(m => {
+                                            const on = comboIds.includes(m.id);
+                                            return (
+                                                <Button
+                                                    key={m.id}
+                                                    size="sm"
+                                                    className="pointer-coarse:min-h-11"
+                                                    variant={on ? 'primary' : 'default'}
+                                                    aria-pressed={on}
+                                                    disabled={!on && comboIds.length === COMBO_MATCHES}
+                                                    onClick={() => setComboIds(ids => (on ? ids.filter(x => x !== m.id) : [...ids, m.id]))}
+                                                >
+                                                    {matchName(m)}
+                                                </Button>
+                                            );
+                                        })}
+                                        <span className="cards-note basis-full">{comboIds.length} de {COMBO_MATCHES} elegidos.</span>
+                                    </div>
+                                )}
                                 {needsTarget(card.aim) && (
                                     <Select
-                                        placeholder="¿A quién?"
-                                        aria-label="¿A quién?"
+                                        placeholder={card.aim === 'ally' ? '¿Con quién?' : '¿A quién?'}
+                                        aria-label={card.aim === 'ally' ? '¿Con quién?' : '¿A quién?'}
                                         value={targetId}
                                         onChange={setTargetId}
                                         searchable
@@ -231,15 +260,8 @@ export default function CardHand({ league, round }) {
                                     >
                                         <Button variant="primary" disabled={!ready} loading={busy}>Jugar {card.label}</Button>
                                     </Popconfirm>
-                                    <Button variant="ghost" onClick={() => setSelected(null)}>Cancelar</Button>
+                                    <Button variant="ghost" onClick={() => choose(null)}>Cancelar</Button>
                                 </div>
-                            </div>
-                        )}
-
-                        {share && (
-                            <div className="card-play-form">
-                                <span className="cards-sub m-0">Chivato · {matchName(matches.find(m => m.id === share.matchId))}</span>
-                                <Share share={share} match={matches.find(m => m.id === share.matchId)} />
                             </div>
                         )}
 
@@ -250,18 +272,14 @@ export default function CardHand({ league, round }) {
                             <div className="plays">
                                 {roundPlays.map(p => {
                                     const e = playEffectText(p);
-                                    const m = matches.find(x => x.id === p.match_id);
                                     return (
                                         <div key={p.id} className={`play-row rar-${p.card.rarity}${p.status === 'annulled' ? ' annulled' : ''}`}>
                                             <div className="play-row-what">
                                                 <b>{p.card.label}{p.status === 'annulled' ? ' · anulada' : ''}</b>
-                                                <small>
-                                                    {isRoundAim(p.card.aim) ? 'Toda la jornada' : matchName(m)}
-                                                    {p.target ? ` · a ${p.target.username}` : ''}
-                                                </small>
+                                                <small>{playDetail(p, matches)}</small>
                                             </div>
                                             <div className="play-row-side">
-                                                {p.key !== 'chivato' && <span className={`play-effect ${e.cls}`}>{e.text}</span>}
+                                                {e && <span className={`play-effect ${e.cls}`}>{e.text}</span>}
                                             </div>
                                         </div>
                                     );

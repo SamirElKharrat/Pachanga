@@ -5,29 +5,43 @@ import { CoinIcon } from '../CoinBalance';
 import { refreshCoins } from '../../../hooks/useCoins';
 import { refreshCosmetics } from '../../../hooks/useCosmetics';
 import { useTheme } from '../../../context/ThemeContext';
-import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../cosmetics/Cosmetic';
+import { CosmeticFrame, CosmeticName } from '../cosmetics/Cosmetic';
 import { Banner } from '../cosmetics/Banner';
-import { CardEmblem } from '../cards/CardArt';
+import { CardFace } from '../cards/CardArt';
 import { Avatar, Button, Card, Empty, Modal, Skeleton, Text, cx } from '../../ui';
 import ChestOpening from './ChestOpening';
-import EsportsChest, { EsportsChestDefs } from './EsportsChest';
+import Chest from './Chest';
 
 /** Sin cofres (o si la API no contesta). */
 const NO_CHESTS = { chests: [], table: [], dailyLimit: 3, opensToday: 0, price: 20 };
 
-/** Lo que te ha tocado, dibujado para la carta de la apertura. */
+/** El dibujo de un premio que no es carta: monedas o un cosmético. */
 function PrizeLook({ prize, me }) {
     const { getAvatarSrc } = useTheme();
-    if (prize.kind === 'coins') return <span className="inline-flex items-center gap-2 text-4xl"><CoinIcon size={30} /><b className="font-title tabular-nums">{prize.coins}</b></span>;
-    // Sin la clase de rareza de la carta: dentro de la apertura manda la del cofre.
-    if (prize.kind === 'card') return <CardEmblem cardKey={prize.card} />;
-    if (prize.cosmeticKind === 'frame') {
-        return <CosmeticFrame frame={prize.id}><Avatar size={64} src={getAvatarSrc(me?.logo_url)} name={me?.username} /></CosmeticFrame>;
-    }
-    if (prize.cosmeticKind === 'color') return <span className="block max-w-[130px] truncate text-xl font-extrabold"><CosmeticName color={prize.id}>{me?.username || 'Tu nombre'}</CosmeticName></span>;
-    if (prize.cosmeticKind === 'title') return <CosmeticTitle title={prize.name} style={{ fontSize: 13, whiteSpace: 'normal' }} />;
-    if (prize.cosmeticKind === 'banner') return <Banner id={prize.id} className="h-14 w-32 rounded-[8px]" />;
-    return null;
+    if (prize.cosmeticKind === 'banner') return <Banner id={prize.id} />;
+    return (
+        <span className="grid size-full place-items-center bg-[#17151f] px-2 text-[#fff6e3]">
+            {prize.kind === 'coins' && <span className="inline-flex items-center gap-2 text-4xl"><CoinIcon size={34} /><b className="font-title tabular-nums">{prize.coins}</b></span>}
+            {prize.cosmeticKind === 'frame' && <CosmeticFrame frame={prize.id}><Avatar size={64} src={getAvatarSrc(me?.logo_url)} name={me?.username} /></CosmeticFrame>}
+            {prize.cosmeticKind === 'color' && <span className="block max-w-full truncate text-xl font-extrabold"><CosmeticName color={prize.id}>{me?.username || 'Tu nombre'}</CosmeticName></span>}
+        </span>
+    );
+}
+
+const COSMETIC_TEXT = { frame: 'Marco de avatar', color: 'Color de nombre', banner: 'Banner' };
+
+/** Lo que te ha tocado, como una carta más. */
+function PrizeCard({ prize, me }) {
+    const isCard = prize.kind === 'card';
+    return (
+        <CardFace
+            cardKey={prize.card}
+            rarity={prize.rarity}
+            label={prizeShort(prize)}
+            text={isCard ? prize.short : prize.kind === 'coins' ? 'Directas a tu saldo' : COSMETIC_TEXT[prize.cosmeticKind]}
+            look={isCard ? undefined : <PrizeLook prize={prize} me={me} />}
+        />
+    );
 }
 
 /** Nombre corto del premio, para la carta. */
@@ -101,7 +115,7 @@ export default function Chests({ me, balance, onOpened }) {
 
     return (
         <Card
-            title={<><EsportsChestDefs />Cofres</>}
+            title="Cofres"
             extra={<Text tone="soft" size="xs">Hoy {data.opensToday} de {data.dailyLimit}</Text>}
         >
             {data.chests.length === 0 ? (
@@ -116,7 +130,7 @@ export default function Chests({ me, balance, onOpened }) {
                                     key={c.league.id}
                                     className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3.5 rounded-card border-2 border-line bg-raised/50 p-3.5 md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.1fr)] md:p-4"
                                 >
-                                    <div className="px-1 py-1.5 md:px-2"><EsportsChest size={0.95} /></div>
+                                    <div className="px-1 py-1.5 md:px-2"><Chest width={108} /></div>
                                     <div className="flex min-w-0 flex-col items-start gap-1.5">
                                         <b className="text-base text-ink">{c.name}</b>
                                         <Text tone="soft" size="sm">
@@ -180,8 +194,7 @@ export default function Chests({ me, balance, onOpened }) {
                     key={opening.key}
                     chestName={opening.chestName}
                     prize={opening.prize}
-                    prizeLook={opening.prize && <PrizeLook prize={opening.prize} me={me} />}
-                    prizeShort={opening.prize ? prizeShort(opening.prize) : ''}
+                    prizeCard={opening.prize && <PrizeCard prize={opening.prize} me={me} />}
                     note={opening.prize ? prizeNote(opening.prize) : null}
                     onClose={closeOpening}
                     onAgain={canAgain ? () => { refreshCoins({ quiet: true }); if (opening.prize?.kind === 'cosmetic') refreshCosmetics(); open(currentChest); } : undefined}

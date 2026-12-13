@@ -3,7 +3,7 @@ const sequelize = require('../config/configdb');
 
 /**
  * Un cosmético que tiene un jugador: un marco de avatar, un color de nombre o un
- * título. Son para siempre y valen en toda la web (no son de una liga).
+ * banner. Son para siempre y valen en toda la web (no son de una liga).
  *
  * Qué es cada `item_id` lo dice el catálogo de la tienda (utils/shop.js). De cada
  * tipo se lleva puesto uno como mucho (`equipped`).

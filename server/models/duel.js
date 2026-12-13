@@ -3,8 +3,8 @@ const sequelize = require('../config/configdb');
 
 /**
  * Un duelo: alguien reta a otro de su liga para una jornada. Gana quien haga más
- * puntos en ella y se lleva lo apostado: puntos de liga (de 1 a 3, pasan de uno a otro)
- * o pachanguitas (5, 10 o 20 cada uno, el ganador se lleva el bote).
+ * puntos en ella y se lleva lo apostado: puntos de liga (1, 3 o 5, pasan de uno a otro)
+ * o pachanguitas (5, 10 o 15 cada uno, el ganador se lleva el bote).
  *
  * Estados:
  *   pending    retado, esperando respuesta

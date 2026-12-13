@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { API } from '../services/api';
 
 /**
- * Lo que lleva puesto cada jugador (marco, color de nombre y título), compartido por
- * toda la web: `{ [userId]: { frame, color, title: { id, label } } }`.
+ * Lo que lleva puesto cada jugador (marco, color de nombre y banner), compartido por
+ * toda la web: `{ [userId]: { frame, color, banner } }`.
  *
  * Se pide una vez, la primera vez que algo lo usa, y la tienda llama a
  * `refreshCosmetics()` al ponerse o quitarse algo para que se vea al momento en el

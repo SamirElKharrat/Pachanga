@@ -73,7 +73,7 @@ exports.equip = async (req, res) => {
 };
 
 /**
- * Lo que lleva puesto cada jugador: { [userId]: { frame, color, title } }.
+ * Lo que lleva puesto cada jugador: { [userId]: { frame, color, banner } }.
  *
  * GET /shop/equipped
  */

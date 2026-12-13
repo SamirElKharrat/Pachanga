@@ -1,56 +1,43 @@
 import React from 'react';
 import { RARITY_LABEL } from '../../../utils/cards';
-import { holoPointer } from './holo';
+import { CARD_ART } from './cromos';
 import '../css/cards.css';
 
-const svg = (children) => (
-    <svg className="card-ico" viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
-);
+/** El dibujo de una carta, del ancho de su caja (5:4). */
+function CardDrawing({ cardKey }) {
+    return <svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CARD_ART[cardKey] || '' }} />;
+}
 
-const ICONS = {
-    escudo: svg(<><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></>),
-    gafe: svg(<path d="M13 2L4 14h7l-1 8 9-12h-7z" />),
-    dorada: svg(<><path d="M4 8l4 4 4-7 4 7 4-4-2 10H6z" /><path d="M6 21h12" /></>),
-    // Robo: una mano que se lleva una moneda.
-    robo: svg(<><path d="M4 14l4-4 4 3 6-6" /><path d="M14 7h4v4" /><circle cx="7" cy="18" r="2.5" /></>),
-    // Espejo: el castigo que llega y vuelve.
-    espejo: svg(<><rect x="8" y="3" width="8" height="18" rx="4" /><path d="M3 9h4M5 7l2 2-2 2" /><path d="M21 15h-4M19 13l-2 2 2 2" /></>),
-    chivato: svg(<><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>),
-};
-
-/** El emblema del centro de la carta. La Doble lleva «×2» en vez de un dibujo. */
+/** El dibujo en pequeño, para filas y fichas. */
 export function CardEmblem({ cardKey }) {
-    return (
-        <span className="card-emb" aria-hidden="true">
-            {ICONS[cardKey] || <span className="card-x2">×2</span>}
-        </span>
-    );
+    return <span className="card-emb" aria-hidden="true"><CardDrawing cardKey={cardKey} /></span>;
 }
 
 /**
- * Una carta quieta, para enseñarla (tienda y perfil). Las legendarias llevan la lámina
- * holográfica (css/cards.css).
+ * Una carta, como un cromo: dibujo arriba, nombre en su etiqueta, lo que hace y la
+ * rareza. Con `as="button"` es la que se juega en la mano.
  *
  * @param {Object} props
  * @param {string} props.cardKey
  * @param {string} props.rarity - comun | poco | raro | epico | leg
  * @param {string} props.label
- * @param {string} [props.text] - Lo que pone debajo del nombre.
- * @param {string} [props.title] - La descripción entera, al pasar por encima.
+ * @param {React.ReactNode} [props.text] - Lo que pone debajo del nombre.
  * @param {React.ReactNode} [props.tag] - En vez del nombre de la rareza.
  * @param {number} [props.count] - Cuántas hay, si más de una.
+ * @param {React.ReactNode} [props.look] - En vez del dibujo de la carta (los premios del cofre).
+ * @param {'div'|'button'} [props.as]
+ * @param {string} [props.className]
  */
-export function CardFace({ cardKey, rarity, label, text, title, tag, count = 1 }) {
+export function CardFace({ cardKey, rarity, label, text, tag, count = 1, look, as = 'div', className = '', ...rest }) {
+    const Tag = as;
     return (
-        <div className={`card-tile is-static rar-${rarity}`} title={title} {...(rarity === 'leg' ? holoPointer : {})}>
-            <span className="card-rar">
-                <span>{tag ?? (RARITY_LABEL[rarity] || '')}</span>
-                {count > 1 ? <span className="card-count">×{count}</span> : <span className="card-gem" />}
-            </span>
-            <CardEmblem cardKey={cardKey} />
+        <Tag className={`card-tile cromo-${rarity} ${className}`} {...rest}>
+            <span className="card-art">{look || <CardDrawing cardKey={cardKey} />}</span>
+            {count > 1 && <span className="card-count">×{count}</span>}
             <b>{label}</b>
-            <p>{text}</p>
-        </div>
+            <span className="card-text">{text}</span>
+            <span className="card-rar">{tag ?? RARITY_LABEL[rarity]}</span>
+        </Tag>
     );
 }
 

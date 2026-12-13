@@ -134,6 +134,7 @@ export default function CoinsAdmin() {
             <Card padding="sm" title={wallet?.user ? `Pachanguitas de ${wallet.user.username}` : 'Historial'}>
                 {userId ? (
                     <CoinHistory
+                        key={userId}
                         balance={wallet?.balance ?? null}
                         cap={wallet?.cap ?? 150}
                         movements={wallet?.movements || []}

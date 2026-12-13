@@ -8,16 +8,6 @@
 
 /* ── Cartas: el abanico. `--off` va de -2 a 2 y lo pone cada carta. ── */
 .lnew-card {
-  /* El emblema (CardEmblem) toma su color de --rc */
-  --rc: var(--tone);
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  width: 128px; height: 186px; padding: 12px 10px 10px;
-  text-align: center;
-  /* Opacas: en el abanico se pisan unas a otras */
-  background: color-mix(in srgb, var(--tone) 8%, var(--pg-raised));
-  border: 2px solid var(--tone);
-  border-radius: 14px;
-  box-shadow: 3px 3px 0 var(--pg-canvas);
   transform: translateX(calc(var(--off) * 58px)) translateY(calc(var(--off) * var(--off) * 6px)) rotate(calc(var(--off) * 7deg));
   transform-origin: 50% 120%;
   transition: transform 0.35s cubic-bezier(0.2, 1, 0.3, 1);

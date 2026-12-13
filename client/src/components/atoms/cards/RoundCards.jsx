@@ -5,30 +5,24 @@ import { useTheme as useAppTheme } from '../../../context/ThemeContext';
 import { isRoundAim, matchName, playEffectText } from '../../../utils/cards';
 import '../css/cards.css';
 
-/** «Guille le echa el Gafe a Samir», «Samir juega la Doble»… (el panel) */
+/** «Guille le echa el Gafe a Samir», «Samir juega Combo»… (el panel) */
 function sentence(p) {
-    const who = p.mine ? 'Juegas' : `${p.user?.username || 'Alguien'} juega`;
-    if (p.key === 'gafe') return `${p.mine ? 'Le echas' : `${p.user?.username || 'Alguien'} le echa`} el Gafe a ${p.target?.username || '¿?'}`;
-    if (p.key === 'robo') return `${p.mine ? 'Le juegas' : `${p.user?.username || 'Alguien'} le juega`} el Robo a ${p.target?.username || '¿?'}`;
-    if (p.key === 'espejo') return `${who} el Espejo`;
-    return `${who} ${p.key === 'escudo' ? 'el Escudo' : p.key === 'chivato' ? 'el Chivato' : `la ${p.card.label}`}`;
+    const who = p.user?.username || 'Alguien';
+    if (p.key === 'gafe') return `${p.mine ? 'Le echas' : `${who} le echa`} el Gafe a ${p.target?.username || '¿?'}`;
+    if (p.key === 'alianza') return `${p.mine ? 'Te alías' : `${who} se alía`} con ${p.target?.username || '¿?'}`;
+    return `${p.mine ? 'Juegas' : `${who} juega`} ${p.card.label}`;
 }
 
-/** Lo que pone la ficha de la cinta, en corto: «×2 G2 vs FNC», «Gafe a Morera»… */
+/** Lo que pone la ficha de la cinta, en corto: «Todo o nada G2 vs FNC», «Gafe a Morera»… */
 function chipText(p, match) {
-    const where = match ? ` ${matchName(match)}` : '';
-    let t;
-    if (p.key === 'doble') t = `×2${where}`;
-    else if (p.key === 'dorada') t = `Dorada${where}`;
-    else if (p.key === 'gafe') t = `Gafe a ${p.target?.username || '¿?'}`;
-    else if (p.key === 'robo') t = `Robo a ${p.target?.username || '¿?'}`;
-    else if (p.key === 'chivato') t = `Chivato${where}`;
-    else t = p.card.label;
+    const t = p.key === 'gafe' ? `Gafe a ${p.target?.username || '¿?'}`
+        : p.key === 'alianza' ? `Alianza con ${p.target?.username || '¿?'}`
+            : `${p.card.label}${match ? ` ${matchName(match)}` : ''}`;
     return p.rebounded ? `${t} · rebota` : t;
 }
 
-/** Lo que más ha movido la jornada, primero: rebotes, luego por puntos. */
-const weight = (p) => (p.rebounded || (p.key === 'espejo' && p.effect > 0) ? 100 : 0) + Math.abs(p.effect || 0) + (p.key === 'chivato' ? -50 : 0);
+/** Lo que más ha movido la jornada, primero: rebotes, luego por puntos. Las que no dan puntos, detrás. */
+const weight = (p) => (p.rebounded || (p.key === 'espejo' && p.effect > 0) ? 100 : 0) + (p.card.limited ? 1 + Math.abs(p.effect || 0) : 0);
 
 /**
  * Las cartas jugadas en la jornada, en Inicio: una cinta bajo la cabecera de la liga
@@ -74,9 +68,8 @@ export default function RoundCards({ league, round, matches = [] }) {
     if (!league?.cards_enabled || plays.length === 0) return null;
 
     const effect = (p) => {
-        if (p.key === 'chivato') return null;
         const e = playEffectText(p);
-        return <b className={`play-effect ${e.cls}`}>{e.text}</b>;
+        return e && <b className={`play-effect ${e.cls}`}>{e.text}</b>;
     };
 
     return (

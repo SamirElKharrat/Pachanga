@@ -25,7 +25,7 @@ const UserCard = sequelize.define('UserCard', {
         references: { model: 'League', key: 'id' },
         onDelete: 'CASCADE'
     },
-    // Una clave de CARDS (utils/cards.js): 'escudo', 'gafe', 'doble'… Texto y no
+    // Una clave de CARDS (utils/cards.js): 'escudo', 'gafe', 'combo'… Texto y no
     // ENUM: una carta nueva no debería costar una migración.
     card: {
         type: DataTypes.STRING(16),

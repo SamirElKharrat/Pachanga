@@ -1,10 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CoinIcon } from './CoinBalance';
-import { Empty, Progress, Skeleton, cx } from '../ui';
+import { Button, Empty, Progress, Segmented, Select, Skeleton, cx } from '../ui';
 
 const when = (date) => new Date(date).toLocaleString('es-ES', {
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
 });
+
+const PAGE = 10;
+
+/** Qué movimientos deja pasar cada pestaña del filtro. */
+const SIGNS = { todos: () => true, ganadas: m => m.amount > 0, gastadas: m => m.amount < 0 };
 
 const SUBTITLE = 'pg-title mb-2 text-sm text-ink';
 
@@ -20,8 +26,19 @@ const SUBTITLE = 'pg-title mb-2 text-sm text-ink';
  * @param {boolean} [props.loading]
  */
 export default function CoinHistory({ balance, cap, movements, howToEarn = [], loading = false }) {
+    const [sign, setSign] = useState('todos');
+    const [reason, setReason] = useState('todos');
+    const [page, setPage] = useState(1);
     if (loading && balance === null) return <Skeleton lines={5} />;
     const full = balance >= cap;
+
+    // Solo los conceptos que salen en el historial: los demás dejarían la lista vacía.
+    const reasons = [...new Map(movements.map(m => [m.reason, m.label.replace(' (corregido)', '')]))]
+        .map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'es'));
+    const shown = movements.filter(m => SIGNS[sign](m) && (reason === 'todos' || m.reason === reason));
+    const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+    const current = Math.min(page, pages);
 
     return (
         <div>
@@ -54,8 +71,26 @@ export default function CoinHistory({ balance, cap, movements, howToEarn = [], l
             {movements.length === 0 ? (
                 <Empty description="Aún no hay movimientos. Se ganan entrando a la web y enviando jornadas." />
             ) : (
+                <>
+                <div className="mb-3 flex flex-wrap items-center gap-2.5">
+                    <Segmented
+                        size="sm"
+                        aria-label="Ganadas o gastadas"
+                        value={sign}
+                        onChange={(v) => { setSign(v); setPage(1); }}
+                        options={[{ value: 'todos', label: 'Todos' }, { value: 'ganadas', label: 'Ganadas' }, { value: 'gastadas', label: 'Gastadas' }]}
+                    />
+                    <Select
+                        aria-label="Concepto"
+                        className="w-full sm:w-64"
+                        value={reason}
+                        onChange={(v) => { setReason(v); setPage(1); }}
+                        options={[{ value: 'todos', label: 'Todos los conceptos' }, ...reasons]}
+                    />
+                </div>
+                {shown.length === 0 && <Empty compact description="No hay movimientos con ese filtro." />}
                 <ul className="m-0 list-none divide-y divide-line p-0">
-                    {movements.map(m => (
+                    {shown.slice((current - 1) * PAGE, current * PAGE).map(m => (
                         <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-0.5 py-2.5">
                             <div className="flex min-w-0 flex-col">
                                 <b className={cx('text-sm font-semibold text-ink', m.reversed && 'line-through')}>{m.label}</b>
@@ -73,6 +108,16 @@ export default function CoinHistory({ balance, cap, movements, howToEarn = [], l
                         </li>
                     ))}
                 </ul>
+                {pages > 1 && (
+                    <nav aria-label="Páginas de movimientos" className="mt-3 flex items-center justify-between gap-3">
+                        <Button size="sm" icon={<ChevronLeft size={16} />} disabled={current === 1} onClick={() => setPage(current - 1)}>Anteriores</Button>
+                        <span className="text-xs tabular-nums text-ink-soft" aria-live="polite">
+                            {(current - 1) * PAGE + 1}–{Math.min(current * PAGE, shown.length)} de {shown.length}
+                        </span>
+                        <Button size="sm" disabled={current === pages} onClick={() => setPage(current + 1)}>Siguientes <ChevronRight size={16} aria-hidden="true" /></Button>
+                    </nav>
+                )}
+                </>
             )}
         </div>
     );

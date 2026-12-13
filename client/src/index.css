@@ -123,7 +123,7 @@ html[data-theme="worlds"] {
 /* ── Mientras se desplaza la página, los adornos se paran (utils/pauseWhileScrolling.js) ──
    El atributo repetido le da peso para ganar a cada `animation` sin !important. */
 html[data-scrolling][data-scrolling][data-scrolling] :is(.pg-marquee, .cos-banner *, .cos-name, .pg-live-dot),
-html[data-scrolling][data-scrolling][data-scrolling] :is(.cos-banner, .cos-frame, .rd-cta, .card-tile, .pg-holo-frame)::before,
-html[data-scrolling][data-scrolling][data-scrolling] :is(.cos-banner, .cos-frame, .rd-cta, .card-tile, .pg-holo-frame)::after {
+html[data-scrolling][data-scrolling][data-scrolling] :is(.cos-frame, .rd-cta, .pg-holo-frame)::before,
+html[data-scrolling][data-scrolling][data-scrolling] :is(.cos-frame, .rd-cta, .card-art, .pg-holo-frame)::after {
     animation-play-state: paused;
 }

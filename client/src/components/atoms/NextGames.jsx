@@ -70,17 +70,12 @@ const NextGames = () => {
     }
     if (nextGames.length === 0) return null;
 
-    const renderMatchCard = (match, keyPrefix) => (
+    const renderMatchCard = (match, keyPrefix, tabIndex) => (
         <MatchCard
             key={`${keyPrefix}-${match.id}`}
             match={match}
-            onClick={() => {
-                if (match.status === 'live') {
-                    window.open('https://www.twitch.tv/caedrel', '_blank');
-                } else {
-                    nav('/predictions/');
-                }
-            }}
+            onClick={() => nav('/predictions/')}
+            tabIndex={tabIndex}
         />
     );
 
@@ -97,7 +92,8 @@ const NextGames = () => {
                 ratón y a la pegatina «EN VIVO»: si no, el recorte de la fila les comía el borde. */}
             {isAnimated ? (
                 <div className="group -mx-1.5 -mt-2 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_1.5%,black_98.5%,transparent)] motion-reduce:overflow-x-auto">
-                    {/* Dos copias seguidas y la pista se desplaza la mitad: el bucle no tiene costura. */}
+                    {/* Dos copias seguidas y la pista se desplaza la mitad: el bucle no tiene costura.
+                        La segunda se puede pulsar (se ve igual que la primera), pero no entra en el tabulador. */}
                     <div
                         className="pg-marquee flex w-max animate-[pg-marquee_var(--marquee-dur)_linear_infinite] pb-1.5 pt-[18px] will-change-transform group-hover:[animation-play-state:paused] group-active:[animation-play-state:paused] motion-reduce:animate-none"
                         style={{ '--marquee-dur': `${duration}s` }}
@@ -105,8 +101,8 @@ const NextGames = () => {
                         <div className="flex gap-3 pr-3">
                             {nextGames.map((match) => renderMatchCard(match, 'g1'))}
                         </div>
-                        <div className="flex gap-3 pr-3 motion-reduce:hidden" aria-hidden="true" inert>
-                            {nextGames.map((match) => renderMatchCard(match, 'g2'))}
+                        <div className="flex gap-3 pr-3 motion-reduce:hidden" aria-hidden="true">
+                            {nextGames.map((match) => renderMatchCard(match, 'g2', -1))}
                         </div>
                     </div>
                 </div>

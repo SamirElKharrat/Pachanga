@@ -6,7 +6,7 @@ import { API } from '../../services/api';
 import { useTheme as useAppTheme } from '../../context/ThemeContext';
 import { showAlert } from '../atoms/AlertInfo';
 import { Avatar, Button, DateInput, Empty, Field, Input, Modal, Popconfirm, Select, Skeleton, StickerTitle, cx } from '../ui';
-import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../atoms/cosmetics/Cosmetic';
+import { CosmeticFrame, CosmeticName } from '../atoms/cosmetics/Cosmetic';
 
 const getSubtitle = (wins) => {
     if (wins >= 10) return 'Leyenda de la Pachanga';
@@ -231,7 +231,6 @@ const HallOfFlame = () => {
                                             </CosmeticFrame>
                                         </span>
                                         <b className="block max-w-full truncate text-[13px] sm:text-base"><CosmeticName userId={player.id}>{player.username}</CosmeticName></b>
-                                        <CosmeticTitle userId={player.id} />
                                         <span className={cx(WINS_TAG, 'mb-3 mt-1.5')}>{winsText(player.wins)}</span>
                                         <span className={cx('grid w-full place-items-center rounded-t-card border-2 border-edge font-title text-2xl text-on-rank sm:text-4xl', base)}>
                                             <span className="sr-only">Puesto </span>{place}
@@ -257,10 +256,7 @@ const HallOfFlame = () => {
                                             <Avatar src={getAvatarSrc(player.logo_url)} size={42} />
                                         </CosmeticFrame>
                                         <span className="min-w-0 flex-1">
-                                            <span className="flex flex-wrap items-baseline gap-x-2">
-                                                <b className="max-w-full truncate text-[15px]"><CosmeticName userId={player.id}>{player.username}</CosmeticName></b>
-                                                <CosmeticTitle userId={player.id} />
-                                            </span>
+                                            <b className="block max-w-full truncate text-[15px]"><CosmeticName userId={player.id}>{player.username}</CosmeticName></b>
                                             <span className="block truncate text-xs text-ink-soft">
                                                 {player.trophies?.map(t => t.competition_name).join(', ') || ''}
                                             </span>
@@ -286,7 +282,6 @@ const HallOfFlame = () => {
                                 </CosmeticFrame>
                             </span>
                             <h3 className="pg-title max-w-full break-words text-2xl text-ink sm:text-3xl"><CosmeticName userId={selectedPlayer.id}>{selectedPlayer.username}</CosmeticName></h3>
-                            <CosmeticTitle userId={selectedPlayer.id} />
                             <span className="pg-chip pg-tone-accent pg-chip-solid">{getSubtitle(selectedPlayer.wins)}</span>
                         </div>
 

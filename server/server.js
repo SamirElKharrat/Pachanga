@@ -308,7 +308,7 @@ const ensureCardColumns = async () => {
     `SELECT table_name, column_name FROM information_schema.columns
       WHERE (table_name = 'League' AND column_name = 'cards_enabled')
          OR (table_name IN ('PlayerWeekStat', 'PlayerLeagueStat') AND column_name IN ('points_card', 'points_duel'))
-         OR (table_name = 'CardPlay' AND column_name = 'target_seen')`
+         OR (table_name = 'CardPlay' AND column_name IN ('target_seen', 'data'))`
   );
   const wanted = [
     ['League', 'cards_enabled', 'BOOLEAN NOT NULL DEFAULT false'],
@@ -317,6 +317,7 @@ const ensureCardColumns = async () => {
     ['PlayerWeekStat', 'points_duel', 'INTEGER NOT NULL DEFAULT 0'],
     ['PlayerLeagueStat', 'points_duel', 'INTEGER NOT NULL DEFAULT 0'],
     ['CardPlay', 'target_seen', 'VARCHAR(16)'],
+    ['CardPlay', 'data', 'JSONB'],
   ];
   for (const [table, column, ddl] of wanted) {
     if (columns.some(c => c.table_name === table && c.column_name === column)) continue;

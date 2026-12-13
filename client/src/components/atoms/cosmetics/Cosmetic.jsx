@@ -7,7 +7,7 @@ import '../css/cosmetics.css';
  *
  * Cada pieza mira lo que lleva puesto ese jugador (hooks/useCosmetics). Sin nada
  * puesto no añade nada, así que envolver un avatar o un nombre no cambia cómo se ve
- * para quien no ha comprado. Con `frame`, `color` o `title` se fuerza uno concreto
+ * para quien no ha comprado. Con `frame` o `color` se fuerza uno concreto
  * (la tienda, para enseñar cómo queda antes de comprar).
  */
 
@@ -39,19 +39,4 @@ export function CosmeticName({ userId, color, children }) {
     const id = color !== undefined ? color : equipped.color;
     if (!id) return children;
     return <span className={`cos-name ${id}`}>{children}</span>;
-}
-
-/**
- * El título, debajo o al lado del nombre. Nada si no lleva.
- *
- * @param {Object} props
- * @param {number} [props.userId]
- * @param {string|null} [props.title] - Forzar un título por su texto.
- * @param {Object} [props.style]
- */
-export function CosmeticTitle({ userId, title, style }) {
-    const equipped = useEquipped(userId);
-    const label = title !== undefined ? title : equipped.title?.label;
-    if (!label) return null;
-    return <span className="cos-title" style={style}>{label}</span>;
 }

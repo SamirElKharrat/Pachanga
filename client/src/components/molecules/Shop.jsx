@@ -5,7 +5,7 @@ import { CoinIcon } from '../atoms/CoinBalance';
 import { refreshCoins } from '../../hooks/useCoins';
 import { refreshCosmetics } from '../../hooks/useCosmetics';
 import { useTheme } from '../../context/ThemeContext';
-import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../atoms/cosmetics/Cosmetic';
+import { CosmeticFrame, CosmeticName } from '../atoms/cosmetics/Cosmetic';
 import { Banner, BannerBackground } from '../atoms/cosmetics/Banner';
 import ShopItem, { ItemGrid, NameSample, OwnedTag, Price } from '../atoms/cosmetics/ShopItem';
 import { CardEmblem, CardFace } from '../atoms/cards/CardArt';
@@ -28,7 +28,7 @@ const Hint = ({ children }) => <Text tone="soft" size="xs">{children}</Text>;
 
 /**
  * La tienda (fases 3 y 6 de cartas y cofres): cartas para una liga y cosméticos para
- * siempre (marcos, colores de nombre, títulos y banners), con pachanguitas. Arriba,
+ * siempre (marcos, colores de nombre y banners), con pachanguitas. Arriba,
  * el escaparate de la semana (con una rebaja) y la carta de los partidos de hoy.
  *
  * Las reglas las pone el servidor (server/utils/shop.js): saldo, que no
@@ -122,7 +122,6 @@ export default function Shop() {
     const shown = {
         frame: preview.frame !== undefined ? preview.frame : equippedOf('frame'),
         color: preview.color !== undefined ? preview.color : equippedOf('color'),
-        title: preview.title !== undefined ? preview.title : shop.items.find(i => i.id === equippedOf('title'))?.label ?? null,
         banner: preview.banner !== undefined ? preview.banner : equippedOf('banner'),
     };
     const avatar = (size, frame) => (
@@ -133,7 +132,7 @@ export default function Shop() {
     const colorName = (item) => <NameSample><CosmeticName color={item.id}>{me?.username || 'Tu nombre'}</CosmeticName></NameSample>;
     const bannerThumb = (item) => <Banner id={item.id} still className="h-16 w-full rounded-[8px]" />;
     const previewProps = (item) => ({
-        onMouseEnter: () => setPreview({ [item.kind]: item.kind === 'title' ? item.label : item.id }),
+        onMouseEnter: () => setPreview({ [item.kind]: item.id }),
         onMouseLeave: () => setPreview({}),
     });
 
@@ -224,7 +223,6 @@ export default function Shop() {
                         <div className="flex min-w-0 flex-col">
                             <Text tone="soft" size="xs" strong>Así te ven</Text>
                             <span className="text-lg font-bold leading-tight text-ink"><CosmeticName color={shown.color}>{me?.username || 'Tú'}</CosmeticName></span>
-                            <CosmeticTitle title={shown.title} />
                         </div>
                     </div>
                     <Text tone="soft" size="xs" className="hidden md:block">
@@ -246,11 +244,10 @@ export default function Shop() {
                                     on={owned[item.id]?.equipped}
                                     legendary={isLegendary(item)}
                                     discount={item.deal ? item.discount ?? 30 : undefined}
-                                    look={isCard ? <span className={`rar-${item.rarity}`}><CardEmblem cardKey={item.card} /></span>
+                                    look={isCard ? <CardEmblem cardKey={item.card} />
                                         : item.kind === 'frame' ? avatar(48, item.id)
                                             : item.kind === 'color' ? colorName(item)
-                                                : item.kind === 'title' ? <CosmeticTitle title={item.label} />
-                                                    : bannerThumb(item)}
+                                                : bannerThumb(item)}
                                     {...(isCard ? {} : previewProps(item))}
                                 >
                                     {isCard ? <><Price value={item.price} base={item.basePrice} />{buyCard(item)}</> : cosmeticFoot(item)}
@@ -315,15 +312,14 @@ export default function Shop() {
                 ) : (
                     <>
                         <p className="m-0 mb-4 text-[13px] text-ink-soft">
-                            Van a tu mano de <b className="text-ink">{league?.name}</b> (tienes {league?.inHand}) y caducan cuando acaba la liga. Puedes jugar 2 por jornada, cada una una vez (el Chivato y el Espejo aparte).
-                            La Doble no se vende: sale en la carta gratis y en los cofres.
+                            Van a tu mano de <b className="text-ink">{league?.name}</b> (tienes {league?.inHand}) y caducan cuando acaba la liga. Puedes jugar 2 de puntos por jornada, cada una una vez; las que no dan puntos van aparte.
+                            Comodín, Combo, Jornada redonda y Todo o nada no se venden: salen en los cofres.
                         </p>
-                        <div className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,160px)] sm:gap-x-4">
+                        <div className="cards-grid">
                             {byKind('card').map(item => (
                                 <div key={item.id} className="flex min-w-0 flex-col gap-3">
-                                    <CardFace cardKey={item.card} rarity={item.rarity} label={item.label} text={item.description} title={item.description} />
-                                    {/* Tres cartas en fila no dejan sitio en el móvil para precio y botón uno al lado del otro */}
-                                    <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+                                    <CardFace cardKey={item.card} rarity={item.rarity} label={item.label} text={item.description} className="flex-1" />
+                                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                                         <Price value={item.price} base={item.basePrice} />
                                         {buyCard(item)}
                                     </div>
@@ -336,12 +332,6 @@ export default function Shop() {
 
             {cosmeticSection('frame', 'Marcos de avatar', 'Para siempre', item => avatar(48, item.id))}
             {cosmeticSection('color', 'Colores de nombre', 'Para siempre', colorName)}
-            {cosmeticSection('title', 'Títulos', 'Para siempre', item => (
-                <span className="flex max-w-full flex-col items-center">
-                    <NameSample small>{me?.username || 'Tu nombre'}</NameSample>
-                    <CosmeticTitle title={item.label} />
-                </span>
-            ))}
             {cosmeticSection('banner', 'Banners', 'Tu perfil, tu tarjeta y tu fila en la clasificación', bannerThumb)}
         </div>
     );

@@ -5,7 +5,6 @@ import { API } from '../../services/api';
 import { showAlert } from './AlertInfo';
 
 const RARITY_TONE = { comun: 'comun', poco: 'poco', raro: 'raro', epico: 'epico', leg: 'legendario' };
-const CARD_ORDER = ['escudo', 'gafe', 'doble', 'dorada', 'chivato'];
 const SOURCE_LABEL = { free: 'Carta gratis', shop: 'Tienda', match: 'Carta del partido', chest: 'Cofre', admin: 'Panel' };
 
 const PURCHASE_COLUMNS = [
@@ -78,7 +77,8 @@ export default function EconomyAdmin() {
 
     const roundColumns = [
         { key: 'round', title: 'Jornada', dataIndex: 'round', render: v => `J${v}` },
-        ...CARD_ORDER.map(k => ({ key: k, title: data.catalog[k], dataIndex: k, align: 'right', render: v => v || '—' })),
+        // Solo las cartas que se han jugado: las 22 no caben.
+        ...Object.keys(data.catalog).filter(k => cards?.byRound.some(r => r[k])).map(k => ({ key: k, title: data.catalog[k], dataIndex: k, align: 'right', render: v => v || '—' })),
         { key: 'total', title: 'Total', dataIndex: 'total', align: 'right', render: v => <b>{v}</b> },
     ];
 

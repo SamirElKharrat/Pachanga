@@ -29,9 +29,9 @@ export function OwnedTag({ on, children }) {
         : <Text tone="soft" size="xs" strong className="whitespace-nowrap">{children || 'Tuyo'}</Text>;
 }
 
-/** El nombre de muestra de un color o un título. */
-export function NameSample({ small = false, children }) {
-    return <span className={cx('max-w-full truncate font-bold text-ink', small ? 'text-sm' : 'text-lg')}>{children}</span>;
+/** El nombre de muestra de un color. */
+export function NameSample({ children }) {
+    return <span className="max-w-full truncate text-lg font-bold text-ink">{children}</span>;
 }
 
 /**

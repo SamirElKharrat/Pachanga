@@ -1,25 +1,24 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Swords } from 'lucide-react';
-import { CardEmblem } from '../cards/CardArt';
+import { CardFace } from '../cards/CardArt';
 import { CoinIcon } from '../CoinBalance';
-import EsportsChest, { EsportsChestDefs } from '../chests/EsportsChest';
+import Chest from '../chests/Chest';
 import { Banner } from '../cosmetics/Banner';
-import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../cosmetics/Cosmetic';
+import { CosmeticFrame, CosmeticName } from '../cosmetics/Cosmetic';
 import ScreenshotCarousel, { NEW_SHOTS } from '../ScreenshotCarousel';
 import { Button, StickerTitle, cx } from '../../ui';
 import '../css/landing-news.css';
 
 /**
- * Las cinco cartas del abanico. Los emblemas son los de las cartas de verdad; los
- * textos, los cortos de la mano.
+ * Las cinco cartas del abanico, las de verdad (server/utils/cards.js).
  */
 const FAN = [
-    { key: 'escudo', label: 'Escudo', rarity: 'raro', tag: 'Rara', text: 'Un fallo no rompe tu pleno.' },
-    { key: 'gafe', label: 'Gafe', rarity: 'raro', tag: 'Rara', text: 'Si tu rival falla, pierde 2.' },
-    { key: 'doble', label: 'Doble', rarity: 'epico', tag: 'Épica', text: 'Dobla un partido (hasta +5).' },
-    { key: 'robo', label: 'Robo', rarity: 'raro', tag: 'Rara', text: 'Si le ganas la jornada, le quitas 1.' },
-    { key: 'espejo', label: 'Espejo', rarity: 'epico', tag: 'Épica', text: 'Te echan un castigo: rebota.' },
+    { key: 'hincha', label: 'Hincha', rarity: 'poco' },
+    { key: 'gafe', label: 'Gafe', rarity: 'raro' },
+    { key: 'todo', label: 'Todo o nada', rarity: 'leg' },
+    { key: 'alianza', label: 'Alianza', rarity: 'epico' },
+    { key: 'hucha', label: 'Hucha', rarity: 'comun' },
 ];
 
 /** Lo que se gana con pachanguitas (server/utils/coinRewards.js). */
@@ -33,7 +32,7 @@ const EARN = [
 /** Las probabilidades del cofre, tal cual las enseña la tienda (server/utils/chests.js). */
 const ODDS = [
     { color: 'bg-rar-comun', pct: 60, label: 'Común' },
-    { color: 'bg-rar-poco', pct: 25, label: 'Poco común' },
+    { color: 'bg-rar-poco', pct: 25, label: 'Infrecuente' },
     { color: 'bg-rar-raro', pct: 11, label: 'Raro' },
     { color: 'bg-rar-epico', pct: 3.5, label: 'Épico' },
     { color: 'bg-rar-leg', pct: 0.5, label: 'Legendario' },
@@ -65,22 +64,14 @@ function FanCard({ card, i }) {
     const off = i - (FAN.length - 1) / 2;
     return (
         <motion.div
-            className="absolute left-1/2 top-[18px] -ml-16 w-32"
+            className="absolute left-1/2 top-[30px] -ml-[67px] w-[134px]"
             style={{ '--off': off, zIndex: 10 - Math.abs(off) }}
             initial={{ opacity: 0, y: 160 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-60px' }}
             transition={{ type: 'spring', stiffness: 140, damping: 16, delay: 0.15 + i * 0.09 }}
         >
-            <div className={cx('lnew-card', `pg-tone-${card.rarity}`)}>
-                <span className="flex w-full items-center justify-between text-[10px] font-extrabold uppercase tracking-[0.06em] text-(--tone)">
-                    {card.tag}
-                    <span className="size-2 rotate-45 bg-(--tone)" />
-                </span>
-                <CardEmblem cardKey={card.key} />
-                <b className="pg-title text-base">{card.label}</b>
-                <p className="m-0 text-[11px] leading-snug text-ink-soft">{card.text}</p>
-            </div>
+            <div className="lnew-card"><CardFace cardKey={card.key} rarity={card.rarity} label={card.label} /></div>
         </motion.div>
     );
 }
@@ -117,13 +108,13 @@ export default function LandingNews({ onJoin }) {
                 <motion.article className={cx(TILE, 'group min-[681px]:col-span-2 min-[681px]:flex-row min-[681px]:items-center lg:col-span-4')} {...tileIn(0)}>
                     <Copy kicker="Cartas" title="Juega tus cartas" className="min-[681px]:w-[34%] min-[681px]:shrink-0">
                         <p className={BODY}>
-                            Hasta 2 por jornada: dobla un partido, protege tu pleno, échale el Gafe al de al lado o
-                            róbale un punto. Nadie ve tu carta hasta que empieza el partido.
+                            Son 22, y juegas hasta 2 de puntos por jornada: protege tu pleno, alíate con alguien, échale
+                            el Gafe al de al lado o ve a por todas. Nadie ve tu carta hasta que empieza el partido.
                         </p>
                     </Copy>
                     <div
                         role="img"
-                        aria-label="Cinco cartas: Escudo, Gafe, Doble, Robo y Espejo"
+                        aria-label="Cinco cartas: Hincha, Gafe, Todo o nada, Alianza y Hucha"
                         className="relative h-[270px] min-w-0 origin-top max-[680px]:-mb-8 max-[680px]:scale-[0.8] min-[681px]:flex-1"
                     >
                         {FAN.map((c, i) => <FanCard key={c.key} card={c} i={i} />)}
@@ -171,8 +162,7 @@ export default function LandingNews({ onJoin }) {
                 <motion.article className={cx(TILE, 'lg:col-span-2')} {...tileIn(3)}>
                     <div aria-hidden="true" className="relative grid h-[150px] place-items-center">
                         <span className="lnew-chest-rays" />
-                        <EsportsChestDefs />
-                        <span className="lnew-chest relative inline-flex"><EsportsChest size={1.15} /></span>
+                        <span className="lnew-chest relative inline-flex"><Chest width={140} /></span>
                     </div>
                     <Copy kicker="Cofres" title="Ábrelo y cruza los dedos">
                         <div
@@ -191,8 +181,8 @@ export default function LandingNews({ onJoin }) {
                 {/* ── Tienda y perfil: un perfil vestido ── */}
                 <motion.article className={cx(TILE, 'min-[681px]:max-lg:col-span-2 lg:col-span-2')} {...tileIn(4)}>
                     <div aria-hidden="true" className="relative h-[150px] overflow-hidden rounded-[12px]">
-                        <Banner id="banner_baron" className="cos-banner-bg" />
-                        {/* Sobre el banner, que es oscuro en todos los temas: nombre y título con
+                        <Banner id="banner_aguasturbias" className="cos-banner-bg" />
+                        {/* Sobre el banner, que es oscuro en todos los temas: nombre con
                             los colores del tema oscuro. */}
                         <span data-theme="dark" className="absolute bottom-3.5 left-3.5 z-10 flex min-w-0 items-center gap-3">
                             <CosmeticFrame frame="frame_flame">
@@ -200,13 +190,12 @@ export default function LandingNews({ onJoin }) {
                             </CosmeticFrame>
                             <span className="flex min-w-0 flex-col gap-0.5 leading-tight">
                                 <span className="text-[19px] font-extrabold"><CosmeticName color="color_arcoiris">Pachanguero</CosmeticName></span>
-                                <CosmeticTitle title="Lo vi venir" style={{ fontSize: 12 }} />
                             </span>
                         </span>
                     </div>
                     <Copy kicker="Tienda" title="Que se note quién eres">
                         <p className={BODY}>
-                            Banners animados, marcos, colores de nombre y títulos. El escaparate cambia cada semana.
+                            Banners animados, marcos y colores de nombre. El escaparate cambia cada semana.
                         </p>
                     </Copy>
                 </motion.article>
