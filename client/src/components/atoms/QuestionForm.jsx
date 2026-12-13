@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Radio, Input, Typography, Tag, Empty, Flex, theme } from 'antd';
+import { Empty, Input, Tag, cx } from '../ui';
 import { QUESTION_POINTS, TEXT_ANSWER_MAX } from '../../constants/pachanga';
-
-const { Text } = Typography;
 
 /** Si se contesta escribiendo. Las de antes de existir el tipo son todas de opciones. */
 const isText = (question) => question.answer_type === 'text';
@@ -36,34 +34,24 @@ const solutionOf = (question) => {
         : 'Nadie la acertó';
 };
 
+/** Los colores de una respuesta ya bloqueada. */
+const LOCKED_TONE = {
+    picked: 'border-info bg-info/12 text-info',
+    correct: 'border-pleno bg-pleno/12 text-pleno',
+    wrong: 'border-fallo bg-fallo/12 text-fallo',
+};
+
 /**
  * Lo que escribió alguien en una pregunta de texto, ya enviado. Mismos colores que
  * LockedOption: azul mientras no se corrige, verde o rojo después.
  */
 function LockedText({ answer, settled, correct }) {
-    const { token } = theme.useToken();
-    const tone = !settled
-        ? { border: token.colorPrimary, text: token.colorPrimary, bg: `${token.colorPrimary}1a` }
-        : correct
-            ? { border: 'var(--success)', text: 'var(--success)', bg: 'rgba(var(--success-rgb), 0.12)' }
-            : { border: 'var(--danger)', text: 'var(--danger)', bg: 'rgba(var(--danger-rgb), 0.10)' };
-
     return (
         <div
-            style={{
-                minHeight: 36,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 12px',
-                borderRadius: 6,
-                fontSize: 13,
-                fontWeight: 600,
-                border: `1px solid ${tone.border}`,
-                background: tone.bg,
-                color: tone.text,
-                overflowWrap: 'anywhere',
-            }}
+            className={cx(
+                'flex min-h-11 items-center gap-1.5 rounded-[10px] border-2 px-3 py-1.5 text-[13px] font-semibold wrap-anywhere',
+                LOCKED_TONE[!settled ? 'picked' : correct ? 'correct' : 'wrong'],
+            )}
         >
             {answer}
             {settled && correct && <span aria-hidden="true">✓</span>}
@@ -71,46 +59,29 @@ function LockedText({ answer, settled, correct }) {
     );
 }
 
-/**
- * Una opción ya bloqueada. No se pinta con Radio a propósito: un Radio deshabilitado
- * en verde o en rojo obliga a pelearse con las clases internas de Antd, y esto no es
- * un control, es un resultado.
- */
-function LockedOption({ label, picked, correct, settled }) {
-    const { token } = theme.useToken();
+/** La caja de una opción, elegible o ya bloqueada. */
+const OPTION = 'grid min-h-11 w-full place-items-center rounded-[10px] border-2 px-2.5 py-1 text-center text-[13px]';
 
+/** Reparte el ancho con las demás y baja de línea si no cabe. */
+const OPTION_CELL = 'relative m-0 flex min-w-20 flex-1';
+
+/** Una opción ya bloqueada. No es un control, es un resultado: por eso no es un radio. */
+function LockedOption({ label, picked, correct, settled }) {
     // El acierto y el fallo solo existen cuando la pregunta está corregida. Antes,
-    // lo elegido se marca en el color de siempre y lo demás se apaga.
+    // lo elegido se marca en azul y lo demás se apaga.
     const tone = !settled
-        ? (picked ? { border: token.colorPrimary, text: token.colorPrimary, bg: `${token.colorPrimary}1a` } : null)
-        : correct
-            ? { border: 'var(--success)', text: 'var(--success)', bg: 'rgba(var(--success-rgb), 0.12)' }
-            : picked
-                ? { border: 'var(--danger)', text: 'var(--danger)', bg: 'rgba(var(--danger-rgb), 0.10)' }
-                : null;
+        ? (picked && 'picked')
+        : correct ? 'correct' : picked && 'wrong';
 
     return (
-        <div
-            style={{
-                flex: '1 1 78px',
-                minWidth: 78,
-                height: 36,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                padding: '0 10px',
-                borderRadius: 6,
-                fontSize: 13,
-                textAlign: 'center',
-                border: `1px ${tone ? 'solid' : 'dashed'} ${tone ? tone.border : token.colorBorder}`,
-                background: tone ? tone.bg : 'transparent',
-                color: tone ? tone.text : token.colorTextQuaternary,
-                fontWeight: tone ? 600 : 400,
-            }}
-        >
-            {label}
-            {settled && correct && <span aria-hidden="true">✓</span>}
+        <div className={OPTION_CELL}>
+            <div className={cx(OPTION, tone ? `font-semibold ${LOCKED_TONE[tone]}` : 'border-dashed border-line text-ink-soft')}>
+                <span>
+                    {label}
+                    {picked && <span className="sr-only"> (tu respuesta)</span>}
+                    {settled && correct && <span role="img" aria-label="correcta"> ✓</span>}
+                </span>
+            </div>
         </div>
     );
 }
@@ -133,7 +104,6 @@ function LockedOption({ label, picked, correct, settled }) {
  *   `payload` es lo que hay que mandar a /questions/answer.
  */
 export default function QuestionForm({ questions, onChange }) {
-    const { token } = theme.useToken();
     const [picked, setPicked] = useState({});
 
     const pending = questions.filter(q => stateOf(q) === 'open');
@@ -163,37 +133,25 @@ export default function QuestionForm({ questions, onChange }) {
                 const hit = settled && question.myCorrect === true;
 
                 return (
-                    <div
-                        key={question.id}
-                        style={{
-                            padding: '14px 0',
-                            borderTop: i === 0 ? 'none' : `1px solid ${token.colorBorderSecondary}`,
-                        }}
-                    >
-                        <Flex justify="space-between" align="flex-start" gap={12} style={{ marginBottom: 10 }}>
-                            <div>
-                                <Text strong style={{ fontSize: 14, display: 'block', lineHeight: 1.4 }}>
-                                    {question.text}
-                                </Text>
-                                <Text type="secondary" style={{ fontSize: 11 }}>
+                    <div key={question.id} className={cx('py-3.5', i > 0 && 'border-t border-line')}>
+                        <div className="mb-2.5 flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <b id={`question-${question.id}-text`} className="block text-sm leading-snug font-bold">{question.text}</b>
+                                <span className="text-xs text-ink-soft">
                                     {state === 'open' && (isText(question)
                                         ? 'Respuesta libre · se corrige al acabar la jornada'
                                         : 'Se corrige al acabar la jornada')}
                                     {state === 'sent' && 'Enviada · pendiente de corregir'}
                                     {settled && solutionOf(question)}
-                                </Text>
+                                </span>
                             </div>
 
                             {settled ? (
-                                <Tag color={hit ? 'success' : 'error'} style={{ margin: 0 }}>
-                                    {hit ? `+${QUESTION_POINTS} pts` : '0 pts'}
-                                </Tag>
+                                <Tag tone={hit ? 'pleno' : 'fallo'}>{hit ? `+${QUESTION_POINTS} pts` : '0 pts'}</Tag>
                             ) : (
-                                <Tag color={state === 'sent' ? 'default' : 'blue'} style={{ margin: 0 }}>
-                                    +{QUESTION_POINTS} pts
-                                </Tag>
+                                <Tag tone={state === 'sent' ? undefined : 'info'}>+{QUESTION_POINTS} pts</Tag>
                             )}
-                        </Flex>
+                        </div>
 
                         {isText(question) ? (
                             state === 'open' ? (
@@ -203,42 +161,46 @@ export default function QuestionForm({ questions, onChange }) {
                                     value={picked[question.id] || ''}
                                     onChange={e => setPicked(prev => ({ ...prev, [question.id]: e.target.value }))}
                                     maxLength={TEXT_ANSWER_MAX}
-                                    showCount
+                                    suffix={(
+                                        <span className="text-xs tabular-nums">
+                                            {(picked[question.id] || '').length} / {TEXT_ANSWER_MAX}
+                                        </span>
+                                    )}
                                     placeholder="Escribe tu respuesta"
                                     autoComplete="off"
                                 />
                             ) : question.myAnswer ? (
                                 <LockedText answer={question.myAnswer} settled={settled} correct={hit} />
                             ) : (
-                                <Text type="secondary" italic style={{ fontSize: 13 }}>No la respondiste</Text>
+                                <em className="text-[13px] text-ink-soft">No la respondiste</em>
                             )
                         ) : state === 'open' ? (
-                            <Radio.Group
-                                value={picked[question.id]}
-                                onChange={e => setPicked(prev => ({ ...prev, [question.id]: e.target.value }))}
-                                style={{ display: 'flex', flexWrap: 'wrap', gap: 8, width: '100%' }}
-                            >
+                            <div role="radiogroup" aria-labelledby={`question-${question.id}-text`} className="flex flex-wrap gap-2">
                                 {question.options.map(option => (
-                                    <Radio.Button
-                                        key={option}
-                                        value={option}
-                                        style={{
-                                            flex: '1 1 78px',
-                                            minWidth: 78,
-                                            height: 36,
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            fontSize: 13,
-                                            textAlign: 'center',
-                                        }}
-                                    >
-                                        {option}
-                                    </Radio.Button>
+                                    <label key={option} className={OPTION_CELL}>
+                                        <input
+                                            type="radio"
+                                            name={`question-${question.id}`}
+                                            value={option}
+                                            checked={picked[question.id] === option}
+                                            onChange={() => setPicked(prev => ({ ...prev, [question.id]: option }))}
+                                            className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+                                        />
+                                        <span
+                                            className={cx(
+                                                OPTION,
+                                                'border-line bg-field font-semibold text-ink transition-colors motion-reduce:transition-none peer-hover:border-edge',
+                                                'peer-checked:border-edge peer-checked:bg-accent peer-checked:text-on-accent',
+                                                'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-ink',
+                                            )}
+                                        >
+                                            {option}
+                                        </span>
+                                    </label>
                                 ))}
-                            </Radio.Group>
+                            </div>
                         ) : (
-                            <Flex wrap="wrap" gap={8}>
+                            <div className="flex flex-wrap gap-2">
                                 {question.options.map(option => (
                                     <LockedOption
                                         key={option}
@@ -248,12 +210,11 @@ export default function QuestionForm({ questions, onChange }) {
                                         settled={settled}
                                     />
                                 ))}
-                            </Flex>
+                            </div>
                         )}
                     </div>
                 );
             })}
-
         </div>
     );
 }

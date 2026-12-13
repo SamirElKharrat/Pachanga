@@ -1,6 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Avatar, Button, Card, Empty, Modal, Skeleton, Typography } from 'antd';
-import { UserOutlined } from '@ant-design/icons';
 import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
 import { CoinIcon } from '../CoinBalance';
@@ -10,27 +8,25 @@ import { useTheme } from '../../../context/ThemeContext';
 import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../cosmetics/Cosmetic';
 import { Banner } from '../cosmetics/Banner';
 import { CardEmblem } from '../cards/CardArt';
-import '../css/cards.css';
+import { Avatar, Button, Card, Empty, Modal, Skeleton, Text, cx } from '../../ui';
 import ChestOpening from './ChestOpening';
 import EsportsChest, { EsportsChestDefs } from './EsportsChest';
-import '../css/chests.css';
-import '../css/chest-opening.css';
 
-const { Text } = Typography;
+/** Sin cofres (o si la API no contesta). */
+const NO_CHESTS = { chests: [], table: [], dailyLimit: 3, opensToday: 0, price: 20 };
 
 /** Lo que te ha tocado, dibujado para la carta de la apertura. */
 function PrizeLook({ prize, me }) {
     const { getAvatarSrc } = useTheme();
-    if (prize.kind === 'coins') return <span className="prize-coins"><CoinIcon size={28} /><b>{prize.coins}</b></span>;
-    // Sin la clase de rareza de las cartas: dentro de la apertura manda el color fijo
-    // de la rareza del cofre (en Worlds, el de las cartas se vuelve dorado).
-    if (prize.kind === 'card') return <div className="prize-card-emb"><CardEmblem cardKey={prize.card} /></div>;
+    if (prize.kind === 'coins') return <span className="inline-flex items-center gap-2 text-4xl"><CoinIcon size={30} /><b className="font-title tabular-nums">{prize.coins}</b></span>;
+    // Sin la clase de rareza de la carta: dentro de la apertura manda la del cofre.
+    if (prize.kind === 'card') return <CardEmblem cardKey={prize.card} />;
     if (prize.cosmeticKind === 'frame') {
-        return <CosmeticFrame frame={prize.id}><Avatar size={64} src={getAvatarSrc(me?.logo_url)} icon={<UserOutlined />} /></CosmeticFrame>;
+        return <CosmeticFrame frame={prize.id}><Avatar size={64} src={getAvatarSrc(me?.logo_url)} name={me?.username} /></CosmeticFrame>;
     }
-    if (prize.cosmeticKind === 'color') return <span className="prize-name"><CosmeticName color={prize.id}>{me?.username || 'Tu nombre'}</CosmeticName></span>;
+    if (prize.cosmeticKind === 'color') return <span className="block max-w-[130px] truncate text-xl font-extrabold"><CosmeticName color={prize.id}>{me?.username || 'Tu nombre'}</CosmeticName></span>;
     if (prize.cosmeticKind === 'title') return <CosmeticTitle title={prize.name} style={{ fontSize: 13, whiteSpace: 'normal' }} />;
-    if (prize.cosmeticKind === 'banner') return <Banner id={prize.id} className="prize-banner" />;
+    if (prize.cosmeticKind === 'banner') return <Banner id={prize.id} className="h-14 w-32 rounded-[8px]" />;
     return null;
 }
 
@@ -66,9 +62,9 @@ export default function Chests({ me, balance, onOpened }) {
 
     const load = useCallback(async () => {
         try {
-            setData(await API.get('/chests'));
+            setData({ ...NO_CHESTS, ...(await API.get('/chests')) });
         } catch {
-            setData({ chests: [], table: [], dailyLimit: 3, opensToday: 0, price: 20 });
+            setData(NO_CHESTS);
         }
     }, []);
     useEffect(() => { load(); }, [load]);
@@ -97,7 +93,7 @@ export default function Chests({ me, balance, onOpened }) {
         if (wasCosmetic) refreshCosmetics();
     };
 
-    if (!data) return <Card className="shop-section"><Skeleton active paragraph={{ rows: 3 }} /></Card>;
+    if (!data) return <Card><Skeleton /></Card>;
 
     const left = data.dailyLimit - data.opensToday;
     const currentChest = opening && data.chests.find(c => c.league.id === opening.leagueId);
@@ -105,37 +101,39 @@ export default function Chests({ me, balance, onOpened }) {
 
     return (
         <Card
-            className="shop-section chests"
             title={<><EsportsChestDefs />Cofres</>}
-            extra={<Text type="secondary" style={{ fontSize: 12 }}>Hoy {data.opensToday} de {data.dailyLimit}</Text>}
+            extra={<Text tone="soft" size="xs">Hoy {data.opensToday} de {data.dailyLimit}</Text>}
         >
             {data.chests.length === 0 ? (
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Cada liga en juego con cartas tiene su cofre. Ahora mismo no juegas ninguna." />
+                <Empty description="Cada liga en juego con cartas tiene su cofre. Ahora mismo no juegas ninguna." />
             ) : (
                 <>
-                    <div className="chest-list">
+                    <div className="flex flex-col gap-3">
                         {data.chests.map(c => {
                             const why = left <= 0 ? 'Ya has abierto 3 hoy' : (balance ?? 0) < c.price ? `Te faltan ${c.price - (balance ?? 0)}` : null;
                             return (
-                                <div key={c.league.id} className="chest-item">
-                                    <EsportsChest size={0.95} />
-                                    <div className="chest-item-body">
-                                        <b className="chest-item-name">{c.name}</b>
-                                        <span className="chest-item-guarantee">
+                                <div
+                                    key={c.league.id}
+                                    className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3.5 rounded-card border-2 border-line bg-raised/50 p-3.5 md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.1fr)] md:p-4"
+                                >
+                                    <div className="px-1 py-1.5 md:px-2"><EsportsChest size={0.95} /></div>
+                                    <div className="flex min-w-0 flex-col items-start gap-1.5">
+                                        <b className="text-base text-ink">{c.name}</b>
+                                        <Text tone="soft" size="sm">
                                             {c.guarantee.left === 1 ? 'El próximo es raro seguro' : `Raro seguro en ${c.guarantee.left} aperturas o menos`}
-                                        </span>
-                                        <Button type="primary" onClick={() => open(c)} disabled={Boolean(why) || Boolean(opening)} title={why || undefined}>
-                                            Abrir · <CoinIcon size={13} /> {c.price}
+                                        </Text>
+                                        <Button variant="primary" className="mt-1" onClick={() => open(c)} disabled={Boolean(why) || Boolean(opening)} title={why || undefined}>
+                                            Abrir · <CoinIcon size={15} /> {c.price}
                                         </Button>
-                                        {why && <span className="chest-item-why">{why}</span>}
+                                        {why && <span className="mt-1 text-xs font-semibold text-warning">{why}</span>}
                                     </div>
                                     {c.history.length > 0 && (
-                                        <ul className="chest-history" aria-label="Tus últimas aperturas">
+                                        <ul className="col-span-full m-0 flex min-w-0 list-none flex-col gap-1 p-0 text-[13px] text-ink md:col-span-1" aria-label="Tus últimas aperturas">
                                             {c.history.map(h => (
-                                                <li key={h.id} className={`rar-${h.rarity}`}>
-                                                    <i />
-                                                    <span>{h.label}</span>
-                                                    {h.converted && <small>+{h.coins}</small>}
+                                                <li key={h.id} className={cx('flex min-w-0 items-center gap-2', `rar-${h.rarity}`)}>
+                                                    <i className="card-gem" />
+                                                    <span className="truncate">{h.label}</span>
+                                                    {h.converted && <small className="shrink-0 text-xs text-ink-soft">+{h.coins}</small>}
                                                 </li>
                                             ))}
                                         </ul>
@@ -145,27 +143,29 @@ export default function Chests({ me, balance, onOpened }) {
                         })}
                     </div>
 
-                    <button type="button" className="chest-odds-toggle" onClick={() => setShowOdds(true)}>
+                    <Button variant="ghost" className="-mb-2 mt-2 -ml-4 text-primary-ink underline underline-offset-4" onClick={() => setShowOdds(true)}>
                         Ver probabilidades
-                    </button>
+                    </Button>
                     {/* Las probabilidades, en una ventana aparte */}
                     <Modal
                         open={showOdds}
-                        onCancel={() => setShowOdds(false)}
-                        footer={<Button type="primary" onClick={() => setShowOdds(false)}>Entendido</Button>}
+                        onClose={() => setShowOdds(false)}
+                        footer={<Button variant="primary" onClick={() => setShowOdds(false)}>Entendido</Button>}
                         title="Probabilidades del cofre"
-                        centered
                         width={560}
                     >
-                        <div className="chest-odds">
+                        <div className="flex flex-col gap-2">
                             {data.table.map(r => (
-                                <div key={r.rarity} className={`chest-odds-row rar-${r.rarity}`}>
-                                    <span className="chest-odds-rar">{r.label}</span>
-                                    <span className="chest-odds-pct">{String(r.pct).replace('.', ',')} %</span>
-                                    <span className="chest-odds-prizes">{r.prizes.join(' · ')}</span>
+                                <div
+                                    key={r.rarity}
+                                    className={cx('grid grid-cols-[84px_52px_minmax(0,1fr)] items-center gap-2 rounded-[10px] border-2 border-(color:--rc) px-3 py-2 text-[13px] sm:grid-cols-[100px_56px_minmax(0,1fr)]', `rar-${r.rarity}`)}
+                                >
+                                    <b className="text-(color:--rc)">{r.label}</b>
+                                    <span className="text-right font-bold tabular-nums">{String(r.pct).replace('.', ',')} %</span>
+                                    <span className="text-ink-soft">{r.prizes.join(' · ')}</span>
                                 </div>
                             ))}
-                            <p className="chest-odds-rules">
+                            <p className="m-0 mt-1 text-[13px] text-ink-soft">
                                 {data.price} pachanguitas, {data.dailyLimit} al día. Tras 10 seguidas sin nada raro, la siguiente es rara o mejor.
                                 Las cartas van a tu mano de la liga del cofre. Un cosmético repetido, a mitad de precio.
                                 El dado lo tira el servidor y cada apertura queda guardada.

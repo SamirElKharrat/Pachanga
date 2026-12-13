@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { API } from '../../services/api';
-import { Card, Row, Col, Image, Select, Button, Typography, Empty, Skeleton, Space, Divider, Avatar, Flex } from 'antd';
 import { useNavigate } from 'react-router-dom';
-import { TrophyOutlined, TeamOutlined, GlobalOutlined } from '@ant-design/icons';
+import { Users } from 'lucide-react';
+import { Button, Card, Divider, Empty, Skeleton, SkeletonBlock, StickerTitle, Title } from '../ui';
 import YearFilter from '../atoms/YearFilter';
 import SegmentedControl from '../atoms/SegmentedControl';
-import { useTheme } from '../../context/ThemeContext';
-
-const { Title, Text } = Typography;
 
 /**
  * Team component for viewing available teams within a selected league. a
@@ -21,7 +18,6 @@ export default function Team() {
     const [selectedLeague, setSelectedLeague] = useState(null);
     const [loading, setLoading] = useState(true);
     const navigate = useNavigate();
-    const { isLightMode } = useTheme();
 
     /**
      * Fetches leagues and teams data.
@@ -74,111 +70,75 @@ export default function Team() {
 
     if (!loading && leagues.length === 0) {
         return (
-            <Flex vertical align="center" justify="center" style={{ minHeight: '60vh' }}>
+            <div className="grid min-h-[60vh] place-items-center">
                 <Empty
                     description={
-                        <Space direction="vertical">
-                            <Title level={3}>No estás en ninguna liga</Title>
-                            <Text type="secondary">Únete a una liga para ver los equipos participantes.</Text>
-                        </Space>
+                        <>
+                            <span className="pg-title block text-xl text-ink">No estás en ninguna liga</span>
+                            <span className="mt-2 block">Únete a una liga para ver los equipos participantes.</span>
+                        </>
                     }
-                >
-                    <Button type="primary" size="large" onClick={() => navigate('/leagues/')}>
-                        Buscar Ligas
-                    </Button>
-                </Empty>
-            </Flex>
+                    action={<Button variant="primary" size="lg" onClick={() => navigate('/leagues/')}>Buscar Ligas</Button>}
+                />
+            </div>
         );
     }
 
+    const GRID = 'grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
+
     return (
-        <Flex vertical style={{ padding: 12 }}>
-            <Title level={2} style={{ marginBottom: 16 }}>Equipos de la Liga</Title>
+        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-5 px-3 pb-12 pt-4 sm:px-5">
+            <StickerTitle as="h1" size="lg" className="self-start">Equipos de la Liga</StickerTitle>
 
             <YearFilter
                 leagues={leagues}
                 selectedYear={selectedYear}
                 onYearChange={handleYearChange}
             />
-            <Card
-                className="selectors-card"
-                style={{
-                    background: 'rgba(var(--tint), 0.02)',
-                    border: '1px solid rgba(var(--tint), 0.06)',
-                    borderRadius: 16,
-                    marginBottom: 24,
-                    marginTop: 16
-                }}
-                styles={{ body: { padding: '16px 20px' } }}
-            >
-                <Flex vertical>
-                    <Text strong style={{ display: 'block', marginBottom: 10, fontSize: 11, textTransform: 'uppercase', color: 'rgba(var(--tint),0.5)', letterSpacing: '0.08em' }}>Liga Seleccionada</Text>
-                    {loading && leagues.length === 0 ? <Skeleton.Button active /> : (
-                        <SegmentedControl 
-                            options={filteredLeagues.map(l => ({ value: l.id, label: l.name }))}
-                            value={selectedLeague}
-                            onChange={setSelectedLeague}
-                            disabled={loading && leagues.length === 0}
-                        />
-                    )}
-                </Flex>
+            <Card>
+                <span className="mb-2.5 block text-xs font-bold text-ink-soft">Liga Seleccionada</span>
+                {loading && leagues.length === 0 ? <SkeletonBlock className="h-10 w-40" /> : (
+                    <SegmentedControl
+                        aria-label="Liga Seleccionada"
+                        options={filteredLeagues.map(l => ({ value: l.id, label: l.name }))}
+                        value={selectedLeague}
+                        onChange={setSelectedLeague}
+                        disabled={loading && leagues.length === 0}
+                    />
+                )}
             </Card>
 
             <Divider />
 
             {loading ? (
-                <Row gutter={[24, 24]}>
-                    {[1, 2, 3, 4].map(i => (
-                        <Col key={i} xs={24} sm={12} md={8} lg={6}>
-                            <Card className="shadow-sm">
-                                <Skeleton active avatar paragraph={{ rows: 1 }} />
-                            </Card>
-                        </Col>
-                    ))}
-                </Row>
+                <div className={GRID}>
+                    {[1, 2, 3, 4].map(i => <Card key={i}><Skeleton avatar lines={1} /></Card>)}
+                </div>
             ) : teams.length > 0 ? (
-                <Row gutter={[24, 24]}>
+                <div className={GRID}>
                     {teams.map((team) => (
-                        <Col key={team.id} xs={24} sm={12} md={8} lg={6}>
-                            <Card
-                                hoverable
-                                className="shadow-sm h-100 text-center"
-                                cover={
-                                    <Flex align="center" justify="center" style={{ height: 160, padding: 16, background: 'rgba(var(--tint),0.02)' }}>
-                                        <Image
-                                            src={team.logo_url}
-                                            alt={team.name}
-                                            style={{ 
-                                                maxWidth: 120, 
-                                                maxHeight: 120, 
-                                                objectFit: 'contain',
-                                                filter: isLightMode ? 'none' : 'drop-shadow(0 0 8px rgba(var(--tint), 0.25)) drop-shadow(0 0 2px rgba(var(--tint), 0.15))'
-                                            }}
-                                            preview={false}
-                                            onClick={() => window.open("https://lol.fandom.com/wiki/" + team.name)}
-                                        />
-                                    </Flex>
-                                }
-                            >
-                                <Card.Meta
-                                    title={<Title level={4} className="m-0">{team.name}</Title>}
-                                    description={
-                                        <Button
-                                            type="link"
-                                            icon={<TeamOutlined />}
-                                            onClick={() => window.open("https://lol.fandom.com/wiki/" + team.name)}
-                                        >
-                                            Ver detalles
-                                        </Button>
-                                    }
+                        <Card key={team.id} as="article" hover padding="none" bodyClassName="flex flex-col items-center gap-3 pb-4 text-center">
+                            <div className="grid h-40 w-full place-items-center rounded-t-[12px] bg-raised p-4">
+                                <img
+                                    src={team.logo_url}
+                                    alt=""
+                                    className="max-h-30 max-w-30 object-contain pg-crest"
                                 />
-                            </Card>
-                        </Col>
+                            </div>
+                            <Title level={4} as="h2" className="px-4">{team.name}</Title>
+                            <Button
+                                variant="ghost"
+                                icon={<Users size={16} />}
+                                onClick={() => window.open("https://lol.fandom.com/wiki/" + team.name)}
+                            >
+                                Ver detalles
+                            </Button>
+                        </Card>
                     ))}
-                </Row>
+                </div>
             ) : (
                 <Empty description="No se encontraron equipos para esta liga." />
             )}
-        </Flex>
+        </div>
     );
 }

@@ -1,20 +1,18 @@
 import React from 'react';
-import { Modal, Typography, Tag, Flex, Skeleton, Empty, theme } from 'antd';
-import { FileTextOutlined } from '@ant-design/icons';
-
-const { Text, Title } = Typography;
+import { FileText } from 'lucide-react';
+import { Modal, Skeleton, Empty, Tag } from '../ui';
 
 /**
  * Cómo se pinta cada clase de cambio.
  *
- * Los tres colores son los semánticos de la casa —el verde del acierto, el ámbar del
- * aviso, el azul del acento— y no una paleta nueva: la etiqueta tiene que significar
- * lo mismo aquí que en el resto de la web.
+ * Los tonos son los semánticos de la casa —el verde del acierto, el ámbar del
+ * aviso, el azul de la información— y no una paleta nueva: la etiqueta tiene que
+ * significar lo mismo aquí que en el resto de la web.
  */
 const KINDS = {
-    new:    { label: 'Nuevo',   color: 'var(--success)',      bg: 'rgba(var(--success-rgb), 0.10)' },
-    fix:    { label: 'Arreglo', color: 'var(--pred-acierto)', bg: 'rgba(var(--pred-acierto-rgb), 0.10)' },
-    change: { label: 'Cambio',  color: 'var(--accent)',       bg: 'rgba(var(--accent-rgb), 0.10)' },
+    new:    { label: 'Nuevo',   tone: 'success' },
+    fix:    { label: 'Arreglo', tone: 'warning' },
+    change: { label: 'Cambio',  tone: 'info' },
 };
 
 /**
@@ -65,71 +63,33 @@ const monthYear = (value) => {
  * @param {boolean} props.loading
  */
 export default function ChangelogModal({ open, onClose, entries = [], loading = false }) {
-    const { token } = theme.useToken();
     const releases = groupByVersion(entries);
 
     return (
-        <Modal
-            title={
-                <Flex align="center" gap={9}>
-                    <FileTextOutlined style={{ color: 'var(--accent)' }} />
-                    <span>Novedades</span>
-                </Flex>
-            }
-            open={open}
-            onCancel={onClose}
-            footer={null}
-            width={520}
-            centered
-            styles={{ body: { maxHeight: '60vh', overflowY: 'auto', paddingTop: 4 } }}
-        >
-            <Skeleton loading={loading} active>
-                {releases.length === 0 ? (
-                    <Empty description="Todavía no hay novedades que contar." />
-                ) : releases.map((release, i) => (
-                    <div
-                        key={release.version}
-                        style={{
-                            padding: i === 0 ? '12px 0 18px' : '18px 0',
-                            borderTop: i === 0 ? 'none' : `1px solid ${token.colorBorderSecondary}`,
-                        }}
-                    >
-                        <Flex align="baseline" gap={10} style={{ marginBottom: 12 }}>
-                            <Title level={5} style={{ margin: 0, color: 'var(--accent)' }}>
-                                {release.version}
-                            </Title>
-                            <Text type="secondary" style={{ fontSize: 11 }}>
-                                {i === 0 ? 'versión actual' : monthYear(release.date)}
-                            </Text>
-                        </Flex>
-
-                        <Flex vertical gap={9}>
-                            {release.changes.map(change => {
-                                const kind = KINDS[change.kind] ?? KINDS.change;
-                                return (
-                                    <Flex key={change.id} align="flex-start" gap={9}>
-                                        <Tag
-                                            style={{
-                                                margin: 0,
-                                                marginTop: 1,
-                                                flex: '0 0 auto',
-                                                fontSize: 10,
-                                                lineHeight: '18px',
-                                                color: kind.color,
-                                                background: kind.bg,
-                                                borderColor: kind.color,
-                                            }}
-                                        >
-                                            {kind.label}
-                                        </Tag>
-                                        <Text style={{ fontSize: 13, lineHeight: 1.5 }}>{change.text}</Text>
-                                    </Flex>
-                                );
-                            })}
-                        </Flex>
+        <Modal open={open} onClose={onClose} title="Novedades" icon={<FileText size={18} />} width="md" scrollBody>
+            {loading ? <Skeleton lines={4} /> : releases.length === 0 ? (
+                <Empty description="Todavía no hay novedades que contar." />
+            ) : releases.map((release, i) => (
+                <section key={release.version} className={i === 0 ? 'pb-5 pt-1' : 'border-t-2 border-line py-5'}>
+                    <div className="mb-3 flex items-baseline gap-2.5">
+                        <h3 className="pg-title text-base text-primary-ink">{release.version}</h3>
+                        <span className="text-xs text-ink-soft">
+                            {i === 0 ? 'versión actual' : monthYear(release.date)}
+                        </span>
                     </div>
-                ))}
-            </Skeleton>
+                    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                        {release.changes.map(change => {
+                            const kind = KINDS[change.kind] ?? KINDS.change;
+                            return (
+                                <li key={change.id} className="flex items-start gap-2.5">
+                                    <Tag tone={kind.tone} className="mt-px shrink-0 text-[10px] leading-4">{kind.label}</Tag>
+                                    <span className="text-[13px] leading-normal text-ink">{change.text}</span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            ))}
         </Modal>
     );
 }

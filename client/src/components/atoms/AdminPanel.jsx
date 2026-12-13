@@ -1,24 +1,20 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { API } from '../../services/api';
-import { Table, Button, Space, Row, Col, Input, Card, Divider, Typography, Popconfirm, Tag, List, Empty, Flex } from 'antd';
-import {
-    EditOutlined,
-    DeleteOutlined,
-    PlusOutlined,
-    SearchOutlined,
-    UndoOutlined,
-    TableOutlined,
-    UnorderedListOutlined,
-    SendOutlined,
-    CloseOutlined
-} from '@ant-design/icons';
+import { KeyRound, List, Pencil, Plus, Search, Send, Table2, Trash2, X } from 'lucide-react';
+import { Button, Card, Empty, Input, Popconfirm, Tag, Text } from '../ui';
+import AdminTable from './admin/AdminTable';
 import ModalInfo from './ModalInfo';
 import BasicForm from './BasicForm';
 import { showAlert } from './AlertInfo';
 import dayjs from 'dayjs';
 
-const { Search } = Input;
-const { Text } = Typography;
+/** Botón pequeño: compacto con ratón, 44px en táctil. */
+const TOUCH = 'pointer-coarse:min-h-11 pointer-coarse:min-w-11';
+
+/** Texto de celda en una línea; entero en el título. */
+const CellText = ({ children }) => (
+    <span className="block max-w-64 truncate" title={children === null || children === undefined ? undefined : String(children)}>{children}</span>
+);
 
 // ── Column renderer helpers ───────────────────────────────────────────────────
 const ANSWER_TYPE_LABELS = { choice: 'Opciones', text: 'Texto libre' };
@@ -31,30 +27,29 @@ const renderCell = (key, text) => {
     if (key === 'answer_type') return ANSWER_TYPE_LABELS[text] || ANSWER_TYPE_LABELS.choice;
     if (key === 'stage') return STAGE_LABELS[text] || text;
     if (key === 'logo_url' && text) {
-        return <img src={text} alt="logo" style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: 4 }} />;
+        return <img src={text} alt="logo" className="size-9 rounded-[6px] object-contain" />;
     }
     // Any array of objects → join readable labels
     if (Array.isArray(text)) {
         if (text.length === 0) return '-';
-        return text.map(t => t.name || t.label || t.username || t.toString()).join(', ');
+        return <CellText>{text.map(t => t.name || t.label || t.username || t.toString()).join(', ')}</CellText>;
     }
     // Single objects → extract readable label
     if (typeof text === 'object' && text !== null) {
         return text.name || text.username || '-';
     }
     if (text === null || text === undefined || text === '') return '-';
-    return <Text ellipsis>{text.toString()}</Text>;
+    return <CellText>{text.toString()}</CellText>;
 };
 
 /**
  * A generic data management component for administrative tasks.
- */
-/**
+ *
  * @param {Array<string>} [optional] - Campos que pueden ir vacíos al crear (BasicForm).
  */
 const AdminPanel = ({ table, names, fields, relation, optional }) => {
     const [data, setData]                   = useState([]);
-    const [filteredData, setFilteredData]   = useState([]);
+    const [query, setQuery]                 = useState('');
     const [openDeleteModal, setOpenDeleteModal] = useState(false);
     const [recordToProcess, setRecordToProcess] = useState(null);
     const [selectData, setSelectData]       = useState([]);
@@ -135,7 +130,6 @@ const AdminPanel = ({ table, names, fields, relation, optional }) => {
             });
 
             setData(processed);
-            setFilteredData(processed);
         } catch (err) {
             showAlert('error', `Error al cargar ${table}: ${err.message}`);
         } finally {
@@ -185,13 +179,13 @@ const AdminPanel = ({ table, names, fields, relation, optional }) => {
     };
 
     // ── Build columns from data ───────────────────────────────────────────────
-    const getColumns = () => {
+    const columns = useMemo(() => {
         if (data.length === 0) return [];
 
         // Collect display keys: replace league_id / match_id / winner with friendly versions
         const allKeys = Object.keys(data[0]).filter(k => !k.startsWith('_'));
 
-        const columns = allKeys.map(key => {
+        return allKeys.map(key => {
             let title = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
             let dataIndex = key;
 
@@ -199,32 +193,36 @@ const AdminPanel = ({ table, names, fields, relation, optional }) => {
             if (key === 'league_id') {
                 title = 'Liga';
                 return {
-                    title, key, dataIndex: key, ellipsis: true,
-                    render: (_, record) => <Text ellipsis>{record._leagueName || record[key]}</Text>
+                    title, key, dataIndex: key,
+                    sortValue: r => r._leagueName || r[key],
+                    render: (_, record) => <CellText>{record._leagueName || record[key]}</CellText>
                 };
             }
             // Override match_id → show "TeamA vs TeamB"
             if (key === 'match_id') {
                 title = 'Partido';
                 return {
-                    title, key, dataIndex: key, ellipsis: true,
-                    render: (_, record) => <Text ellipsis>{record._matchLabel || record[key]}</Text>
+                    title, key, dataIndex: key,
+                    sortValue: r => r._matchLabel || r[key],
+                    render: (_, record) => <CellText>{record._matchLabel || record[key]}</CellText>
                 };
             }
             // round_id → el nombre de la jornada
             if (key === 'round_id') {
                 title = 'Jornada';
                 return {
-                    title, key, dataIndex: key, ellipsis: true,
-                    render: (_, record) => <Text ellipsis>{record._roundLabel || record[key] || '-'}</Text>
+                    title, key, dataIndex: key,
+                    sortValue: r => r._roundLabel || r[key],
+                    render: (_, record) => <CellText>{record._roundLabel || record[key] || '-'}</CellText>
                 };
             }
             // Override winner → show team name
             if (key === 'winner') {
                 title = 'Ganador';
                 return {
-                    title, key, dataIndex: key, ellipsis: true,
-                    render: (_, record) => <Text ellipsis>{record._winnerName || record[key]}</Text>
+                    title, key, dataIndex: key,
+                    sortValue: r => r._winnerName || r[key],
+                    render: (_, record) => <CellText>{record._winnerName || record[key]}</CellText>
                 };
             }
 
@@ -232,64 +230,73 @@ const AdminPanel = ({ table, names, fields, relation, optional }) => {
                 title,
                 dataIndex,
                 key,
-                ellipsis: true,
+                sortValue: key === 'logo_url' ? false : undefined,
                 render: (text) => renderCell(key, text),
             };
         });
+    }, [data]);
 
-        // Actions column
-        columns.push({
-            title: 'Acciones',
-            key: 'actions',
-            width: 130,
-            fixed: 'right',
-            render: (_, record) => (
-                <Space size="small">
-                    <Button
-                        type="text"
-                        size="small"
-                        icon={<EditOutlined className="text-primary" />}
-                        onClick={async () => {
-                            setLoading(true);
-                            await loadRelations();
-                            setRecordToProcess([record]);
-                            setViewMode('EDIT');
-                            setLoading(false);
+    const actions = {
+        title: 'Acciones',
+        key: 'actions',
+        width: 130,
+        // Pegada a la derecha: con muchas columnas, editar no obliga a desplazarse.
+        className: 'sticky right-0 bg-card',
+        headerClassName: 'sticky right-0 bg-raised',
+        render: (_, record) => (
+            <div className="flex items-center gap-1">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`${TOUCH} text-primary-ink`}
+                    icon={<Pencil size={16} />}
+                    aria-label={`Editar el registro ${record.id}`}
+                    onClick={async () => {
+                        setLoading(true);
+                        await loadRelations();
+                        setRecordToProcess([record]);
+                        setViewMode('EDIT');
+                        setLoading(false);
+                    }}
+                />
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`${TOUCH} text-danger`}
+                    icon={<Trash2 size={16} />}
+                    aria-label={`Eliminar el registro ${record.id}`}
+                    onClick={() => { setRecordToProcess(record); setOpenDeleteModal(true); }}
+                />
+                {table === 'users' && (
+                    <Popconfirm
+                        title="¿Restablecer contraseña?"
+                        placement="left"
+                        onConfirm={async () => {
+                            await API.put(`/users/resetPassword/${record.id}`);
+                            showAlert('success', 'Contraseña restablecida');
                         }}
-                    />
-                    <Button
-                        type="text"
-                        size="small"
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={() => { setRecordToProcess(record); setOpenDeleteModal(true); }}
-                    />
-                    {table === 'users' && (
-                        <Popconfirm
-                            title="¿Restablecer contraseña?"
-                            onConfirm={async () => {
-                                await API.put(`/users/resetPassword/${record.id}`);
-                                showAlert('success', 'Contraseña restablecida');
-                            }}
-                        >
-                            <Button type="text" size="small" icon={<UndoOutlined className="text-warning" />} />
-                        </Popconfirm>
-                    )}
-                </Space>
-            ),
-        });
-
-        return columns;
+                    >
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className={`${TOUCH} text-warning`}
+                            icon={<KeyRound size={16} />}
+                            aria-label={`Restablecer la contraseña de ${record.username}`}
+                        />
+                    </Popconfirm>
+                )}
+            </div>
+        ),
     };
 
     // ── Search ────────────────────────────────────────────────────────────────
-    const handleSearch = (value) => {
-        const lower = value.toLowerCase();
-        const filtered = data.filter(item =>
+    const filteredData = useMemo(() => {
+        const lower = query.toLowerCase();
+        if (!lower) return data;
+        return data.filter(item =>
             Object.values(item).some(val => val?.toString().toLowerCase().includes(lower))
         );
-        setFilteredData(filtered);
-    };
+    }, [data, query]);
 
     const handleActionSuccess = () => { setViewMode('TABLE'); fetchData(); };
 
@@ -365,113 +372,91 @@ const AdminPanel = ({ table, names, fields, relation, optional }) => {
     if (viewMode === 'BULK') {
         return (
             <Card
-                title={<Space><UnorderedListOutlined />Crear en tanda</Space>}
-                className="border-0 shadow-sm"
-                extra={
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                        Rellena, añade a la lista y repite. Al final se envía todo.
-                    </Text>
-                }
+                padding="sm"
+                title={<span className="flex items-center gap-2"><List size={18} aria-hidden="true" />Crear en tanda</span>}
             >
+                <Text as="p" tone="soft" size="xs" className="m-0 mb-4">
+                    Rellena, añade a la lista y repite. Al final se envía todo.
+                </Text>
                 {/* Formulario a la izquierda, cola a la derecha. En móvil se apila,
                     con la cola debajo: ahí no hay sitio para dos columnas. */}
-                <Row gutter={[20, 20]}>
-                    <Col xs={24} lg={14}>
-                        <BasicForm
-                            optional={optional}
-                            fields={fields}
-                            names={names}
-                            table={table}
-                            selectData={selectData}
-                            maxTagCount={maxTagCount}
-                            onCancel={() => { setQueue([]); setViewMode('TABLE'); }}
-                            onCollect={(payload) => setQueue(prev => [...prev, { id: Date.now() + Math.random(), payload }])}
-                        />
-                    </Col>
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+                    <BasicForm
+                        optional={optional}
+                        fields={fields}
+                        names={names}
+                        table={table}
+                        selectData={selectData}
+                        maxTagCount={maxTagCount}
+                        onCancel={() => { setQueue([]); setViewMode('TABLE'); }}
+                        onCollect={(payload) => setQueue(prev => [...prev, { id: Date.now() + Math.random(), payload }])}
+                    />
 
-                    <Col xs={24} lg={10}>
-                        <div
-                            style={{
-                                border: '1px solid rgba(var(--tint), 0.08)',
-                                borderRadius: 10,
-                                padding: '14px 16px',
-                                background: 'rgba(var(--tint), 0.015)',
-                            }}
-                        >
-                            <Flex justify="space-between" align="center" gap={10} style={{ marginBottom: 12 }}>
-                                <Text strong style={{ fontSize: 13 }}>
-                                    En la lista{queue.length > 0 ? ` (${queue.length})` : ''}
-                                </Text>
-                                <Space size={6}>
-                                    <Button
-                                        size="small"
-                                        disabled={queue.length === 0 || sending}
-                                        onClick={() => setQueue([])}
-                                    >
-                                        Vaciar
-                                    </Button>
-                                    <Button
-                                        type="primary"
-                                        size="small"
-                                        icon={<SendOutlined />}
-                                        loading={sending}
-                                        disabled={queue.length === 0}
-                                        onClick={sendQueue}
-                                    >
-                                        Enviar {queue.length > 0 ? queue.length : ''}
-                                    </Button>
-                                </Space>
-                            </Flex>
-
-                            {queue.length === 0 ? (
-                                <Empty
-                                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                    description={<Text type="secondary" style={{ fontSize: 12 }}>Todavía no has añadido nada</Text>}
-                                    style={{ margin: '18px 0' }}
-                                />
-                            ) : (
-                                // Con tope de altura: una tanda larga no debe estirar
-                                // la página y dejar el formulario fuera de pantalla.
-                                <div style={{ maxHeight: 420, overflowY: 'auto' }}>
-                                    <List
-                                        size="small"
-                                        dataSource={queue}
-                                        renderItem={(item, i) => (
-                                            <List.Item
-                                                style={{ paddingLeft: 0, paddingRight: 0 }}
-                                                actions={[
-                                                    <Button
-                                                        key="del"
-                                                        type="text"
-                                                        size="small"
-                                                        danger
-                                                        disabled={sending}
-                                                        icon={<CloseOutlined />}
-                                                        onClick={() => setQueue(prev => prev.filter(q => q.id !== item.id))}
-                                                    />
-                                                ]}
-                                            >
-                                                <Space size={8} style={{ minWidth: 0 }}>
-                                                    <Tag style={{ margin: 0 }}>{i + 1}</Tag>
-                                                    <Text style={{ fontSize: 12.5 }}>{summarize(item.payload)}</Text>
-                                                </Space>
-                                            </List.Item>
-                                        )}
-                                    />
-                                </div>
-                            )}
+                    <section aria-label="Lista por enviar" className="self-start rounded-[12px] border-2 border-line bg-field p-3.5">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+                            <Text strong size="sm">
+                                En la lista{queue.length > 0 ? ` (${queue.length})` : ''}
+                            </Text>
+                            <div className="flex gap-2">
+                                <Button
+                                    size="sm"
+                                    className={TOUCH}
+                                    disabled={queue.length === 0 || sending}
+                                    onClick={() => setQueue([])}
+                                >
+                                    Vaciar
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    className={TOUCH}
+                                    icon={<Send size={14} />}
+                                    loading={sending}
+                                    disabled={queue.length === 0}
+                                    onClick={sendQueue}
+                                >
+                                    Enviar {queue.length > 0 ? queue.length : ''}
+                                </Button>
+                            </div>
                         </div>
-                    </Col>
-                </Row>
+
+                        {queue.length === 0 ? (
+                            <Empty compact description="Todavía no has añadido nada" />
+                        ) : (
+                            // Con tope de altura: una tanda larga no debe estirar
+                            // la página y dejar el formulario fuera de pantalla.
+                            <ul className="m-0 flex max-h-[420px] list-none flex-col gap-1.5 overflow-y-auto p-0">
+                                {queue.map((item, i) => (
+                                    <li key={item.id} className="flex items-center gap-2">
+                                        <Tag>{i + 1}</Tag>
+                                        <Text size="xs" className="min-w-0 flex-1 break-words">{summarize(item.payload)}</Text>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className={`${TOUCH} text-danger`}
+                                            disabled={sending}
+                                            icon={<X size={16} />}
+                                            aria-label={`Quitar el ${i + 1} de la lista`}
+                                            onClick={() => setQueue(prev => prev.filter(q => q.id !== item.id))}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+                </div>
             </Card>
         );
     }
 
     if (viewMode === 'CREATE' || viewMode === 'EDIT') {
         return (
-            <Card title={<Space><TableOutlined />{viewMode === 'CREATE' ? 'Nuevo Registro' : 'Editar Registro'}</Space>} className="border-0 shadow-sm">
+            <Card
+                padding="sm"
+                title={<span className="flex items-center gap-2"><Table2 size={18} aria-hidden="true" />{viewMode === 'CREATE' ? 'Nuevo Registro' : 'Editar Registro'}</span>}
+            >
                 <BasicForm
-                            optional={optional}
+                    optional={optional}
                     fields={fields}
                     names={names}
                     record={recordToProcess}
@@ -487,56 +472,61 @@ const AdminPanel = ({ table, names, fields, relation, optional }) => {
 
     return (
         <div>
-            <Row justify="space-between" align="middle" gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                <Col xs={24} sm={12}>
-                    <Space>
-                        <Button
-                            type="primary"
-                            icon={<PlusOutlined />}
-                            onClick={async () => {
-                                setLoading(true);
-                                await loadRelations();
-                                setRecordToProcess(null);
-                                setViewMode('CREATE');
-                                setLoading(false);
-                            }}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-3">
+                    <Button
+                        variant="primary"
+                        icon={<Plus size={16} />}
+                        onClick={async () => {
+                            setLoading(true);
+                            await loadRelations();
+                            setRecordToProcess(null);
+                            setViewMode('CREATE');
+                            setLoading(false);
+                        }}
+                    >
+                        Crear
+                    </Button>
+                    <Button
+                        icon={<List size={16} />}
+                        onClick={async () => {
+                            setLoading(true);
+                            await loadRelations();
+                            setRecordToProcess(null);
+                            setQueue([]);
+                            setViewMode('BULK');
+                            setLoading(false);
+                        }}
+                    >
+                        Crear en tanda
+                    </Button>
+                </div>
+                <Input
+                    className="sm:max-w-[280px]"
+                    prefix={<Search size={16} />}
+                    suffix={query && (
+                        <button
+                            type="button"
+                            aria-label="Borrar la búsqueda"
+                            onClick={() => setQuery('')}
+                            className="pg-focus grid size-8 place-items-center rounded-[8px] border-0 bg-transparent p-0 text-ink-soft hover:text-ink pointer-coarse:size-11"
                         >
-                            Crear
-                        </Button>
-                        <Button
-                            icon={<UnorderedListOutlined />}
-                            onClick={async () => {
-                                setLoading(true);
-                                await loadRelations();
-                                setRecordToProcess(null);
-                                setQueue([]);
-                                setViewMode('BULK');
-                                setLoading(false);
-                            }}
-                        >
-                            Crear en tanda
-                        </Button>
-                    </Space>
-                </Col>
-                <Col xs={24} sm={12} style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <Search
-                        placeholder="Buscar..."
-                        allowClear
-                        onSearch={handleSearch}
-                        onChange={e => handleSearch(e.target.value)}
-                        style={{ width: '100%', maxWidth: 280 }}
-                    />
-                </Col>
-            </Row>
+                            <X size={16} aria-hidden="true" />
+                        </button>
+                    )}
+                    placeholder="Buscar..."
+                    aria-label={`Buscar en ${table}`}
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                />
+            </div>
 
-            <Table
+            <AdminTable
                 rowKey="id"
                 loading={loading}
-                dataSource={filteredData}
-                columns={getColumns()}
-                pagination={{ pageSize: 8, position: ['bottomCenter'], size: 'small' }}
-                scroll={{ x: 'max-content' }}
-                size="small"
+                data={filteredData}
+                columns={columns.length ? [...columns, actions] : [actions]}
+                pageSize={8}
             />
 
             <ModalInfo

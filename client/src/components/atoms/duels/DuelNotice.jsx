@@ -4,6 +4,7 @@ import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
 import { refreshCoins } from '../../../hooks/useCoins';
 import { useTheme } from '../../../context/ThemeContext';
+import { Button, cx } from '../../ui';
 import { announceDuels, DUELS_EVENT, Swords, WhiteFlag } from './RoundDuel';
 import '../css/duels.css';
 import { duelSound } from './duelSound';
@@ -28,10 +29,10 @@ function addLater(id) {
  *   Rechazar.
  * - Cuando te aceptan un reto: una vez, con «Vale».
  *
- * Sin desenfoques ni filtros: solo transform y opacity.
+ * Va siempre en oscuro (o en Worlds), también con el tema claro: el texto va sobre fotos.
  */
 export default function DuelNotice() {
-    const { getAvatarSrc } = useTheme();
+    const { getAvatarSrc, isWorlds } = useTheme();
     const [queue, setQueue] = useState([]);
     const [busy, setBusy] = useState(false);
 
@@ -100,38 +101,46 @@ export default function DuelNotice() {
     const photo = (u) => (u?.logo_url ? { '--ph': `url("${getAvatarSrc(u.logo_url)}")` } : undefined);
     const label = challenge ? `${him?.username} te reta a un duelo` : `${him?.username} acepta tu duelo`;
 
+    const half = (u, side, text) => (
+        <div className={cx('dn-half', side, u?.logo_url && 'has-ph')} style={photo(u)}>
+            {!u?.logo_url && <span className="dn-initial font-title" aria-hidden="true">{u?.username?.[0]?.toUpperCase()}</span>}
+            <span className="dn-lbl text-xs font-extrabold uppercase tracking-[0.16em] text-ink">{text}</span>
+            <span className={`dn-nm pg-title text-ink${nameSize(u)}`}>{u?.username}</span>
+        </div>
+    );
+
     return createPortal(
-        <div className="dn" role="dialog" aria-modal="true" aria-label={label} key={current.id}>
-            <div className="dn-stage">
-                <div className={`dn-half dn-l${me?.logo_url ? ' has-ph' : ''}`} style={photo(me)}>
-                    {!me?.logo_url && <span className="dn-initial" aria-hidden="true">{me?.username?.[0]?.toUpperCase()}</span>}
-                    <span className="dn-lbl">Tú</span>
-                    <span className={`dn-nm${nameSize(me)}`}>{me?.username}</span>
-                </div>
-                <div className={`dn-half dn-r${him?.logo_url ? ' has-ph' : ''}`} style={photo(him)}>
-                    {!him?.logo_url && <span className="dn-initial" aria-hidden="true">{him?.username?.[0]?.toUpperCase()}</span>}
-                    <span className="dn-lbl">{challenge ? 'Te reta' : 'Acepta'}</span>
-                    <span className={`dn-nm${nameSize(him)}`}>{him?.username}</span>
-                </div>
-                <div className="dn-vs" aria-hidden="true">VS</div>
+        <div
+            data-theme={isWorlds ? 'worlds' : 'dark'}
+            className="dn fixed inset-0 z-[9999] overflow-hidden font-body text-ink"
+            role="dialog"
+            aria-modal="true"
+            aria-label={label}
+            key={current.id}
+        >
+            <div className="dn-stage absolute inset-0">
+                {half(me, 'dn-l', 'Tú')}
+                {half(him, 'dn-r', challenge ? 'Te reta' : 'Acepta')}
+                <div className="dn-cut" aria-hidden="true" />
+                <div className="dn-vs font-title" aria-hidden="true">VS</div>
                 <div className="dn-msg">
-                    {challenge ? (
-                        <div className="dn-btns">
-                            <button type="button" className="rd-cta lg" onClick={() => answer(true)} disabled={busy} autoFocus>
-                                <span className="rd-cta-ico" aria-hidden="true"><Swords /></span>
-                                <span>Aceptar</span>
-                            </button>
-                            <button type="button" className="dn-btn" onClick={later} disabled={busy}>Ahora no</button>
-                            <button type="button" className="rd-coward on-dark" onClick={() => answer(false)} disabled={busy} title="Rendirse sin pelear">
-                                <WhiteFlag />
-                                <span>Rechazar</span>
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="dn-btns">
-                            <button type="button" className="dn-btn primary" onClick={later} autoFocus>{queue.length > 1 ? 'Siguiente' : 'Vale'}</button>
-                        </div>
-                    )}
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                        {challenge ? (
+                            <>
+                                <button type="button" className="rd-cta lg" onClick={() => answer(true)} disabled={busy} autoFocus>
+                                    <span className="rd-cta-ico" aria-hidden="true"><Swords /></span>
+                                    <span>Aceptar</span>
+                                </button>
+                                <Button size="lg" onClick={later} disabled={busy}>Ahora no</Button>
+                                <button type="button" className="rd-coward lg" onClick={() => answer(false)} disabled={busy} title="Rendirse sin pelear">
+                                    <WhiteFlag />
+                                    <span>Rechazar</span>
+                                </button>
+                            </>
+                        ) : (
+                            <Button variant="primary" size="lg" onClick={later} autoFocus>{queue.length > 1 ? 'Siguiente' : 'Vale'}</Button>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>,

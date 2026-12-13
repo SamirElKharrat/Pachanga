@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Avatar, Button, Select, Skeleton, Typography } from 'antd';
-import { UserOutlined, ArrowLeftOutlined, DownloadOutlined } from '@ant-design/icons';
+import { ArrowLeft, Download } from 'lucide-react';
+import { Button, Card, Divider, Select, Skeleton, StickerTitle, Table, Tabs, cx } from '../ui';
 import { API } from '../../services/api';
 import useIsMobile from '../../hooks/useIsMobile';
 import { useTheme as useAppTheme } from '../../context/ThemeContext';
@@ -15,7 +15,7 @@ import DotPlot from '../atoms/stats/DotPlot';
 import CompareRow from '../atoms/stats/CompareRow';
 import SortableStatsTable from '../atoms/stats/SortableStatsTable';
 import EmptyState from '../atoms/stats/EmptyState';
-import '../atoms/css/stats.css';
+import { CHIP, Cap, Face, GOLD, KpiGrid, LeaderRow, Legend, LegendItem, Moment, Note, Panel, PanelHead } from '../atoms/stats/parts';
 
 const TABS = [
     { key: 'jugadores', label: 'Jugadores' },
@@ -48,12 +48,9 @@ const signed = (n, d = 1) => (n == null ? '—' : `${n >= 0 ? '+' : '−'}${Math
 export default function Stats() {
     const [params, setParams] = useSearchParams();
     const navigate = useNavigate();
-    const { isLightMode, isWorlds, resolvedTheme, getAvatarSrc } = useAppTheme();
+    const { resolvedTheme, getAvatarSrc } = useAppTheme();
     const chart = paletteFor(resolvedTheme);
     const esMovil = useIsMobile();
-    // Ant Design da el tamaño por prop, no por CSS, así que esto no se puede resolver
-    // con una media query: en móvil los controles pasan de 24 a 32 px de alto.
-    const ctl = esMovil ? 'middle' : 'small';
 
     const leagueId = params.get('liga');
     const year = params.get('year');
@@ -148,49 +145,21 @@ export default function Stats() {
     const detail = current && current.status === 'ready' ? current.data : null;
     const detailFailed = !!current && current.status === 'error';
 
-    /**
-     * Teclado en las pestañas, como manda el patrón de tablist: flechas para moverse,
-     * Inicio y Fin a los extremos. El foco tiene que ir detrás de la selección — si se
-     * queda en el botón anterior, quien navega a ciegas cambia de pestaña y sigue oyendo
-     * el nombre de la que dejó atrás.
-     */
-    const goToTab = useCallback((e) => {
-        const i = TABS.findIndex(x => x.key === tab);
-        const salto = { ArrowRight: 1, ArrowLeft: -1 };
-        let destino = null;
-
-        if (salto[e.key] !== undefined) destino = TABS[(i + salto[e.key] + TABS.length) % TABS.length];
-        else if (e.key === 'Home') destino = TABS[0];
-        else if (e.key === 'End') destino = TABS[TABS.length - 1];
-        if (!destino) return;
-
-        e.preventDefault();
-        setParam({ tab: destino.key });
-        const boton = document.getElementById(`pstats-tab-${destino.key}`);
-        if (boton) boton.focus();
-    }, [tab, setParam]);
-
-    const root = `pstats${isLightMode ? ' is-light' : ''}${isWorlds ? ' is-worlds' : ''}`;
-
     if (loading) {
-        return (
-            <div className={root} style={wrap}>
-                <div className="pstats-card"><Skeleton active paragraph={{ rows: 10 }} /></div>
-            </div>
-        );
+        return <div className={WRAP}><Card><Skeleton lines={10} /></Card></div>;
     }
 
     if (failed || !data || !data.overview) {
         return (
-            <div className={root} style={wrap}>
-                <div className="pstats-card">
+            <div className={WRAP}>
+                <Card>
                     <EmptyState
                         title="No se pudieron cargar las estadísticas"
                         detail="Puede ser un corte momentáneo del servidor. Si vuelve a pasar, avisa."
                         actionLabel="Reintentar"
                         onAction={() => window.location.reload()}
                     />
-                </div>
+                </Card>
             </div>
         );
     }
@@ -239,116 +208,109 @@ export default function Stats() {
         return null;
     })();
 
+    // Solo se monta la pestaña abierta: las demás dibujan cuando toca.
+    const content = nothing ? (
+        <Panel><EmptyState {...nothing} /></Panel>
+    ) : (
+        <>
+            {tab === 'jugadores' && <TabJugadores players={players} scope={scope} getAvatarSrc={getAvatarSrc} />}
+            {tab === 'resumen' && <TabResumen overview={overview} players={players} allIds={allIds} getAvatarSrc={getAvatarSrc} chart={chart} themeName={resolvedTheme} esMovil={esMovil} />}
+            {tab === 'ligas' && <TabLigas meta={meta} year={year || scope.year} getAvatarSrc={getAvatarSrc} onPick={(id) => setParam({ liga: id })} />}
+            {tab === 'jugador' && (
+                <TabJugador
+                    detail={detail} detailFailed={detailFailed} players={players}
+                    focusId={focusId} scope={scope} colorOf={colorOf}
+                    getAvatarSrc={getAvatarSrc} chart={chart}
+                    onPick={(id) => setParam({ jugador: id })}
+                    onCompare={(id) => setParam({ tab: 'comparar', a: id })}
+                    onScope={() => setParam({ liga: null })}
+                />
+            )}
+            {tab === 'comparar' && (
+                <TabComparar
+                    detail={detail} detailFailed={detailFailed} players={players}
+                    aId={aId} bId={bId} scope={scope}
+                    allIds={allIds} themeName={resolvedTheme} getAvatarSrc={getAvatarSrc}
+                    onPick={(which, id) => setParam({ [which]: id })}
+                    onScope={() => setParam({ liga: null })}
+                />
+            )}
+        </>
+    );
+
     return (
-        <div className={root} style={wrap}>
+        <div className={WRAP}>
             {/* ─── Cabecera ─── */}
-            <div className="pstats-head">
-                <div>
-                    <Typography.Title level={1} className="pstats-h1">Estadísticas</Typography.Title>
-                    <span className="pstats-sub">
-                        {scope.type === 'league'
-                            ? scope.leagues[0] && scope.leagues[0].name
-                            : `Pachanga ${scope.year} · ${scope.leagues.length} competiciones`}
-                        {totals ? ` · ${totals.matches} partidos · ${totals.players} jugadores` : ''}
-                    </span>
-                </div>
-                <div className="pstats-actions">
-                    <Button size={ctl} icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>
-                        Volver
-                    </Button>
-                </div>
+            <div>
+                <StickerTitle
+                    as="h1"
+                    size="lg"
+                    extra={<Button icon={<ArrowLeft size={16} />} onClick={() => navigate(-1)}>Volver</Button>}
+                >
+                    Estadísticas
+                </StickerTitle>
+                <p className="mb-0 mt-3 text-sm text-ink-soft">
+                    {scope.type === 'league'
+                        ? scope.leagues[0] && scope.leagues[0].name
+                        : `Pachanga ${scope.year} · ${scope.leagues.length} competiciones`}
+                    {totals ? ` · ${totals.matches} partidos · ${totals.players} jugadores` : ''}
+                </p>
             </div>
 
             {/* ─── Una sola barra de filtros, para las cinco pestañas ─── */}
-            <div className="pstats-filters" style={{ marginBottom: 18 }}>
-                <span className="pstats-filter-label">Ámbito</span>
-                <Select
-                    size={ctl}
-                    aria-label="Ámbito"
-                    style={{ minWidth: 190 }}
-                    value={leagueId || 'pachanga'}
-                    onChange={(v) => setParam({ liga: v === 'pachanga' ? null : v })}
-                    options={[
-                        { value: 'pachanga', label: 'Pachanga' },
-                        ...(meta ? meta.leagues : []).map(l => ({ value: String(l.id), label: l.name })),
-                    ]}
-                />
+            <Card padding="sm" bodyClassName="flex flex-wrap items-center gap-x-4 gap-y-3">
+                <Filter label="Ámbito">
+                    <Select
+                        aria-label="Ámbito"
+                        className="sm:w-56"
+                        value={leagueId || 'pachanga'}
+                        onChange={(v) => setParam({ liga: v === 'pachanga' ? null : v })}
+                        options={conHuerfana([
+                            { value: 'pachanga', label: 'Pachanga' },
+                            ...(meta ? meta.leagues : []).map(l => ({ value: String(l.id), label: l.name })),
+                        ], leagueId, () => (scope.leagues[0] && scope.leagues[0].name) || `Liga ${leagueId}`)}
+                    />
+                </Filter>
+                <Filter label="Temporada">
+                    <Select
+                        aria-label="Temporada"
+                        className="sm:w-40"
+                        value={Number(year || scope.year)}
+                        onChange={(v) => setParam({ year: v, liga: null })}
+                        options={conHuerfana(
+                            (meta && meta.years.length ? meta.years : [scope.year]).map(y => ({ value: y, label: String(y) })),
+                            Number(year || scope.year),
+                            (v) => `${v} · sin datos`
+                        )}
+                    />
+                </Filter>
+                <Cap className="sm:ml-auto">Todo lo de abajo responde a estos dos filtros</Cap>
+            </Card>
 
-                <span className="pstats-filter-label" style={{ marginLeft: 6 }}>Temporada</span>
-                <Select
-                    size={ctl}
-                    aria-label="Temporada"
-                    style={{ minWidth: 130 }}
-                    value={Number(year || scope.year)}
-                    onChange={(v) => setParam({ year: v, liga: null })}
-                    options={conHuerfana(
-                        (meta && meta.years.length ? meta.years : [scope.year]).map(y => ({ value: y, label: String(y) })),
-                        Number(year || scope.year),
-                        (v) => `${v} · sin datos`
-                    )}
-                />
-
-                <span style={{ flex: 1 }} />
-                <span className="pstats-cap">Todo lo de abajo responde a estos dos filtros</span>
-            </div>
-
-            {/* ─── Pestañas ─── */}
-            <div className="pstats-tabs" role="tablist" aria-label="Secciones de estadísticas">
-                {TABS.map(t => (
-                    <button
-                        key={t.key}
-                        id={`pstats-tab-${t.key}`}
-                        role="tab"
-                        type="button"
-                        className="pstats-tab"
-                        aria-selected={tab === t.key}
-                        aria-controls="pstats-panel"
-                        tabIndex={tab === t.key ? 0 : -1}
-                        onClick={() => setParam({ tab: t.key })}
-                        onKeyDown={goToTab}
-                    >
-                        {t.label}
-                    </button>
-                ))}
-            </div>
-
-            <div id="pstats-panel" role="tabpanel" aria-labelledby={`pstats-tab-${tab}`} tabIndex={-1}>
-            {nothing ? (
-                <div className="pstats-panel" style={{ marginTop: 18 }}>
-                    <EmptyState {...nothing} />
-                </div>
-            ) : (
-                <div style={{ marginTop: 18 }}>
-                    {tab === 'jugadores' && <TabJugadores players={players} scope={scope} getAvatarSrc={getAvatarSrc} ctl={ctl} esMovil={esMovil} />}
-                    {tab === 'resumen' && <TabResumen overview={overview} players={players} allIds={allIds} colorOf={colorOf} getAvatarSrc={getAvatarSrc} chart={chart} themeName={resolvedTheme} esMovil={esMovil} />}
-                    {tab === 'ligas' && <TabLigas meta={meta} year={year || scope.year} getAvatarSrc={getAvatarSrc} onPick={(id) => setParam({ liga: id })} />}
-                    {tab === 'jugador' && (
-                        <TabJugador
-                            detail={detail} detailFailed={detailFailed} players={players}
-                            focusId={focusId} scope={scope} colorOf={colorOf}
-                            getAvatarSrc={getAvatarSrc} ctl={ctl} chart={chart}
-                            onPick={(id) => setParam({ jugador: id })}
-                            onCompare={(id) => setParam({ tab: 'comparar', a: id })}
-                            onScope={() => setParam({ liga: null })}
-                        />
-                    )}
-                    {tab === 'comparar' && (
-                        <TabComparar
-                            detail={detail} detailFailed={detailFailed} players={players}
-                            aId={aId} bId={bId} scope={scope}
-                            allIds={allIds} themeName={resolvedTheme} getAvatarSrc={getAvatarSrc} ctl={ctl}
-                            onPick={(which, id) => setParam({ [which]: id })}
-                            onScope={() => setParam({ liga: null })}
-                        />
-                    )}
-                </div>
-            )}
-            </div>
+            {/* ─── Pestañas (flechas, Inicio y Fin los pone el kit) ─── */}
+            <Tabs
+                aria-label="Secciones de estadísticas"
+                activeKey={tab}
+                onChange={(key) => setParam({ tab: key })}
+                className="min-w-0 [&>[role=tablist]]:mb-3 [&>[role=tablist]]:flex-wrap"
+                items={TABS.map(t => ({ ...t, children: t.key === tab ? content : null }))}
+            />
         </div>
     );
 }
 
-const wrap = { padding: '16px 20px 60px', maxWidth: 1180, margin: '0 auto', width: '100%' };
+const WRAP = 'mx-auto flex w-full max-w-[1180px] flex-col gap-5 px-3 pb-14 pt-4 sm:px-5';
+
+/** Dos columnas que se apilan por debajo de 900 px. */
+const TWO = 'mt-4 grid gap-4 min-[901px]:grid-cols-2';
+
+/** Etiqueta y desplegable, en línea; a todo lo ancho en móvil. */
+const Filter = ({ label, children }) => (
+    <div className="flex w-full items-center gap-2.5 sm:w-auto">
+        <span aria-hidden="true" className="w-20 shrink-0 text-xs font-bold text-ink-soft sm:w-auto">{label}</span>
+        {children}
+    </div>
+);
 
 /**
  * Añade la opción que falta cuando el valor de la URL no está entre las disponibles.
@@ -371,16 +333,11 @@ const conHuerfana = (options, value, label = () => '— sin datos aquí —') =>
 /** Saca el año del ámbito cuando no viene explícito en la URL. */
 const overviewYear = (params) => (params.get('year') ? Number(params.get('year')) : null);
 
-/** Avatar con la inicial marcada como decorativa: no debe leerse antes del nombre. */
-const Face = ({ user, getAvatarSrc, size = 26 }) => (
-    <Avatar src={getAvatarSrc(user.logo_url)} icon={<UserOutlined />} size={size} aria-hidden="true" />
-);
-
 // ═══════════════════════════════════════════════════════════════════════════
 //  Jugadores
 // ═══════════════════════════════════════════════════════════════════════════
 
-function TabJugadores({ players, scope, getAvatarSrc, ctl, esMovil }) {
+function TabJugadores({ players, scope, getAvatarSrc }) {
     const spark = (row) => {
         const values = scope.leagues.map(l => {
             const b = row.byLeague.find(x => x.leagueId === l.id);
@@ -391,28 +348,28 @@ function TabJugadores({ players, scope, getAvatarSrc, ctl, esMovil }) {
         const points = values.map((v, i) =>
             `${(i / (values.length - 1)) * 60},${18 - (v / top) * 16}`).join(' ');
         return (
-            <svg width="62" height="20" viewBox="0 0 62 20" aria-label={`Por competición: ${values.join(', ')} puntos`}>
-                <polyline fill="none" stroke="var(--s-accent)" strokeWidth="1.6" strokeLinejoin="round" points={points} />
+            <svg width="62" height="20" viewBox="0 0 62 20" role="img" className="text-primary-ink" aria-label={`Por competición: ${values.join(', ')} puntos`}>
+                <polyline fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" points={points} />
             </svg>
         );
     };
 
     const columns = [
-        { key: 'rank', label: '#', align: 'left', sortable: false, render: (r, i) => <span className="pstats-pos">{i + 1}</span> },
+        { key: 'rank', label: '#', align: 'left', sortable: false, render: (r, i) => <span className="grid size-6 place-items-center rounded-[6px] bg-raised text-[11px] font-extrabold">{i + 1}</span> },
         {
             key: 'name', label: 'Jugador', align: 'left',
             sortValue: (r) => r.user.username,
-            render: (r) => <span className="pstats-cell-name"><Face user={r.user} getAvatarSrc={getAvatarSrc} size={24} />{r.user.username}</span>
+            render: (r) => <span className="flex items-center gap-2 whitespace-nowrap font-semibold"><Face user={r.user} getAvatarSrc={getAvatarSrc} size={24} />{r.user.username}</span>
         },
         { key: 'predictions', label: 'Preds', title: 'Predicciones enviadas' },
         { key: 'participation', label: 'Partic.', render: (r) => pct(r.participation) },
-        { key: 'accuracy', label: 'Acierto', title: 'Ganador y marcador, sobre todos los partidos', render: (r) => <span className="strong">{pct(r.accuracy)}</span> },
+        { key: 'accuracy', label: 'Acierto', title: 'Ganador y marcador, sobre todos los partidos', render: (r) => <span className="font-bold">{pct(r.accuracy)}</span> },
         { key: 'partialAccuracy', label: 'Parcial', title: 'Solo el ganador', render: (r) => pct(r.partialAccuracy) },
         { key: 'exactScores', label: 'Aciertos', title: 'Ganador y marcador' },
         { key: 'wins', label: 'Parciales', title: 'Solo el ganador' },
         { key: 'plenos', label: 'Plenos' },
         { key: 'bestRun', label: 'Mejor pleno' },
-        { key: 'pointsOfficial', label: 'Puntos', render: (r) => <span className="strong">{num(r.pointsOfficial)}</span> },
+        { key: 'pointsOfficial', label: 'Puntos', render: (r) => <span className="font-bold">{num(r.pointsOfficial)}</span> },
         { key: 'pointsPerPrediction', label: 'Pts/pred', render: (r) => dec(r.pointsPerPrediction) },
         // Aparte del acierto en partidos, a propósito: no se mezclan.
         {
@@ -475,16 +432,12 @@ function TabJugadores({ players, scope, getAvatarSrc, ctl, esMovil }) {
     };
 
     return (
-        <div className="pstats-panel">
-            <div className="pstats-head" style={{ marginBottom: 14 }}>
-                <div>
-                    <h4 className="pstats-panel-title">Los {players.length} jugadores, todas las métricas</h4>
-                    <p className="pstats-cap">
-                        Pincha una cabecera para ordenar · esta tabla es también la versión legible de las gráficas
-                    </p>
-                </div>
-                <Button size={ctl} icon={<DownloadOutlined />} onClick={csv}>Exportar CSV</Button>
-            </div>
+        <Panel>
+            <PanelHead
+                title={`Los ${players.length} jugadores, todas las métricas`}
+                caption="Pincha una cabecera para ordenar · esta tabla es también la versión legible de las gráficas"
+                extra={<Button icon={<Download size={16} />} onClick={csv}>Exportar CSV</Button>}
+            />
 
             <SortableStatsTable
                 columns={columns}
@@ -493,13 +446,13 @@ function TabJugadores({ players, scope, getAvatarSrc, ctl, esMovil }) {
                 rowKey={(r) => r.user.id}
             />
 
-            <p className="pstats-note">
+            <Note>
                 <b>Acierto</b> es acertar el ganador <em>y</em> el marcador; <b>parcial</b> es solo el
                 ganador. Los dos se miden sobre todos los partidos que había, así que saltarse una
                 jornada baja el porcentaje: es lo que separa a quien acierta de quien acierta poco pero
                 elige bien cuándo votar.
-            </p>
-        </div>
+            </Note>
+        </Panel>
     );
 }
 
@@ -507,7 +460,7 @@ function TabJugadores({ players, scope, getAvatarSrc, ctl, esMovil }) {
 //  Resumen
 // ═══════════════════════════════════════════════════════════════════════════
 
-function TabResumen({ overview, players, allIds, colorOf, getAvatarSrc, chart, themeName, esMovil }) {
+function TabResumen({ overview, players, allIds, getAvatarSrc, chart, themeName, esMovil }) {
     const { totals, leaders, progression, byFormat } = overview;
 
     // Los colores se reparten entre los tres que se pintan, no por índice global: con
@@ -538,7 +491,7 @@ function TabResumen({ overview, players, allIds, colorOf, getAvatarSrc, chart, t
 
     return (
         <>
-            <div className="pstats-kpis">
+            <KpiGrid>
                 <KpiTile hero label="Puntos repartidos" value={num(totals.pointsOfficial)}
                          foot={`${dec(totals.pointsAverage, 1)} de media`} />
                 <KpiTile label="Predicciones" value={num(totals.predictions)}
@@ -547,41 +500,32 @@ function TabResumen({ overview, players, allIds, colorOf, getAvatarSrc, chart, t
                          foot={`ganador y marcador · ${num(totals.exactScores)} de ${num(totals.possible)}`} />
                 <KpiTile label="Acierto parcial" value={pct(totals.partialAccuracy)}
                          foot={`solo el ganador · ${num(totals.wins)} de ${num(totals.possible)}`} />
-            </div>
+            </KpiGrid>
 
             {/* Las preguntas, en su propia fila: su acierto no se suma al de los
                 partidos. Sin preguntas en el ámbito (ligas de antes), la fila no sale. */}
             {totals.questions > 0 && (
-                <div className="pstats-kpis tres" style={{ marginTop: 12 }}>
+                <KpiGrid tres className="mt-3">
                     <KpiTile label="Acierto en preguntas" value={pct(totals.questionAccuracy)}
                              foot={`${num(totals.questionsCorrect)} de ${num(totals.questions * totals.players)} posibles`} />
                     <KpiTile label="Preguntas corregidas" value={num(totals.questions)}
                              foot="en este ámbito" />
                     <KpiTile label="Respondidas" value={pct(totals.questionParticipation)}
                              foot={`${num(totals.questionsAnswered)} respuestas`} />
-                </div>
+                </KpiGrid>
             )}
 
-            <div className="pstats-panel" style={{ marginTop: 14 }}>
-                <div className="pstats-head" style={{ marginBottom: 14 }}>
-                    <div>
-                        <h4 className="pstats-panel-title">Distancia a la media</h4>
-                        <p className="pstats-cap">
-                            Podio · puntos por encima de la media, tras cada {progression.axis === 'week' ? 'jornada' : 'competición'}
-                        </p>
-                    </div>
-                    <div className="pstats-legend">
-                        {top.map(s => (
-                            <span key={s.name} className="pstats-legend-item">
-                                <i style={{ background: s.mark }} />{s.name}
-                            </span>
-                        ))}
-                        <span className="pstats-legend-item muted">
-                            <i style={{ background: 'var(--s-ink-2)', width: 12, height: 2, borderRadius: 1 }} />
-                            La línea de 0 es la media
-                        </span>
-                    </div>
-                </div>
+            <Panel className="mt-4">
+                <PanelHead
+                    title="Distancia a la media"
+                    caption={`Podio · puntos por encima de la media, tras cada ${progression.axis === 'week' ? 'jornada' : 'competición'}`}
+                    extra={(
+                        <Legend>
+                            {top.map(s => <LegendItem key={s.name} color={s.mark}>{s.name}</LegendItem>)}
+                            <LegendItem muted shape="line" color="var(--pg-ink-soft)">La línea de 0 es la media</LegendItem>
+                        </Legend>
+                    )}
+                />
                 <LineChart
                     labels={progression.labels}
                     series={top}
@@ -596,28 +540,19 @@ function TabResumen({ overview, players, allIds, colorOf, getAvatarSrc, chart, t
                         }).join('; ') + '.'
                     }
                 />
-            </div>
+            </Panel>
 
-            <div className="pstats-panel-grid wide-left">
-                <div className="pstats-panel">
-                    <div className="pstats-head" style={{ marginBottom: 14 }}>
-                        <div>
-                            <h4 className="pstats-panel-title">De dónde sale cada punto</h4>
-                            <p className="pstats-cap">Proporción, no escala común · el total va a la derecha</p>
-                        </div>
-                        <div className="pstats-legend">
-                            {origins.map(o => (
-                                <span key={o.key} className="pstats-legend-item">
-                                    <i style={{ background: o.color }} />{o.name}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-
+            <div className="mt-4 grid gap-4 min-[901px]:grid-cols-[1.5fr_1fr] min-[901px]:items-start">
+                <Panel>
+                    <PanelHead
+                        title="De dónde sale cada punto"
+                        caption="Proporción, no escala común · el total va a la derecha"
+                        extra={<Legend>{origins.map(o => <LegendItem key={o.key} color={o.color}>{o.name}</LegendItem>)}</Legend>}
+                    />
                     {players.map(p => (
                         <StackedPointsBar
                             key={p.user.id}
-                            label={<><Face user={p.user} getAvatarSrc={getAvatarSrc} size={22} /><span>{p.user.username}</span></>}
+                            label={<><Face user={p.user} getAvatarSrc={getAvatarSrc} size={22} /><span className="truncate">{p.user.username}</span></>}
                             parts={origins.map(o => ({
                                 key: o.key, name: o.name, color: o.color,
                                 value: o.key === 'card'
@@ -627,33 +562,27 @@ function TabResumen({ overview, players, allIds, colorOf, getAvatarSrc, chart, t
                             total={num(p.points)}
                         />
                     ))}
+                </Panel>
 
-                </div>
-
-                <div>
-                    <div className="pstats-panel">
-                        <h4 className="pstats-panel-title" style={{ marginBottom: 14 }}>Líderes por métrica</h4>
-                        <div className="pstats-list">
+                <div className="grid min-w-0 gap-4">
+                    <Panel>
+                        <PanelHead title="Líderes por métrica" />
+                        <div className="flex flex-col gap-2">
                             {leaders.map((l, i) => (
-                                <div key={l.metric} className={`pstats-row${i === 0 ? ' top' : ''}`}>
-                                    <Face user={l.user} getAvatarSrc={getAvatarSrc} />
-                                    <div className="pstats-row-body">
-                                        <div className="pstats-row-name">{l.user.username}</div>
-                                        <div className="pstats-cap">{l.label}</div>
-                                    </div>
-                                    <span className={`pstats-row-value${i === 0 ? ' gold' : ''}`}>
-                                        {leaderValue(l)}
-                                    </span>
-                                </div>
+                                <LeaderRow
+                                    key={l.metric}
+                                    user={l.user}
+                                    label={l.label}
+                                    value={leaderValue(l)}
+                                    top={i === 0}
+                                    getAvatarSrc={getAvatarSrc}
+                                />
                             ))}
                         </div>
-                    </div>
+                    </Panel>
 
-                    <div className="pstats-panel" style={{ marginTop: 14 }}>
-                        <div style={{ marginBottom: 14 }}>
-                            <h4 className="pstats-panel-title">Por formato</h4>
-                            <p className="pstats-cap">En BO1 acertar el ganador ya es clavar el marcador</p>
-                        </div>
+                    <Panel>
+                        <PanelHead title="Por formato" caption="En BO1 acertar el ganador ya es clavar el marcador" />
                         {byFormat.map(f => (
                             <BulletBar
                                 key={f.format}
@@ -665,13 +594,11 @@ function TabResumen({ overview, players, allIds, colorOf, getAvatarSrc, chart, t
                                 title={`${f.format} — ${pct(f.accuracy)} de acierto, ${pct(f.partialAccuracy)} parcial · ${f.matches} partidos`}
                             />
                         ))}
-                        <div className="pstats-legend" style={{ marginTop: 12 }}>
-                            <span className="pstats-legend-item"><i style={{ background: 'var(--s-accent)' }} />Acierto</span>
-                            <span className="pstats-legend-item muted">
-                                <i style={{ background: 'var(--s-ink-2)', width: 2, height: 12, borderRadius: 1 }} />Acierto parcial
-                            </span>
-                        </div>
-                    </div>
+                        <Legend className="mt-3">
+                            <LegendItem color="var(--pg-chart-1)">Acierto</LegendItem>
+                            <LegendItem muted shape="tick" color="var(--pg-ink)">Acierto parcial</LegendItem>
+                        </Legend>
+                    </Panel>
                 </div>
             </div>
         </>
@@ -686,12 +613,12 @@ function TabLigas({ meta, year, getAvatarSrc, onPick }) {
     const leagues = (meta ? meta.leagues : []).filter(l => l.players > 0);
     if (!leagues.length) {
         return (
-            <div className="pstats-panel">
+            <Panel>
                 <EmptyState
                     title={`No hay competiciones en ${year}`}
                     detail="Esa temporada no tiene ninguna liga dada de alta todavía."
                 />
-            </div>
+            </Panel>
         );
     }
 
@@ -702,49 +629,47 @@ function TabLigas({ meta, year, getAvatarSrc, onPick }) {
     const columns = [
         { key: 'name', label: 'Competición', align: 'left', sortValue: (r) => r.name,
           render: (r) => (
-              <button type="button" className="pstats-linkish" onClick={() => onPick(r.id)}>
+              <button type="button" className="pg-focus cursor-pointer rounded border-0 bg-transparent p-0 text-left text-sm font-bold text-ink underline-offset-[3px] hover:text-primary-ink hover:underline pointer-coarse:min-h-11" onClick={() => onPick(r.id)}>
                   {r.name}{r.countsForPachanga ? '' : ' ·'}
-                  {!r.countsForPachanga && <span className="pstats-chip off" style={{ marginLeft: 6 }}>no puntúa</span>}
+                  {!r.countsForPachanga && <span className={cx(CHIP, 'ml-1.5 line-through')}>no puntúa</span>}
               </button>
           ) },
         { key: 'matches', label: 'Partidos' },
         { key: 'predictions', label: 'Preds' },
         { key: 'participation', label: 'Partic.', render: (r) => pct(r.participation) },
-        { key: 'accuracy', label: 'Acierto', render: (r) => <span className="strong">{pct(r.accuracy)}</span> },
+        { key: 'accuracy', label: 'Acierto', render: (r) => <span className="font-bold">{pct(r.accuracy)}</span> },
         { key: 'partialAccuracy', label: 'Parcial', render: (r) => pct(r.partialAccuracy) },
         { key: 'questionAccuracy', label: 'Preguntas', title: 'Acierto medio en preguntas · — si no hubo',
           sortValue: (r) => orBottom(r.questionAccuracy), render: (r) => pct(r.questionAccuracy) },
         { key: 'pointsAverage', label: 'Pts medios', render: (r) => dec(r.pointsAverage, 1) },
         { key: 'winner', label: 'Ganador', align: 'left', sortValue: (r) => (r.winner ? r.winner.username : ''),
           render: (r) => (r.winner
-              ? <span className="pstats-cell-name"><Face user={r.winner} getAvatarSrc={getAvatarSrc} size={22} />{r.winner.username}</span>
+              ? <span className="flex items-center gap-2 whitespace-nowrap font-semibold"><Face user={r.winner} getAvatarSrc={getAvatarSrc} size={22} />{r.winner.username}</span>
               : '—') },
     ];
 
     return (
         <>
-            <div className="pstats-panel">
-                <div style={{ marginBottom: 14 }}>
-                    <h4 className="pstats-panel-title">Las competiciones de {year}</h4>
-                    <p className="pstats-cap">
-                        Pincha una para meterte en su ámbito · las que no puntúan salen igual, marcadas
-                    </p>
-                </div>
+            <Panel>
+                <PanelHead
+                    title={`Las competiciones de ${year}`}
+                    caption="Pincha una para meterte en su ámbito · las que no puntúan salen igual, marcadas"
+                />
                 <SortableStatsTable columns={columns} rows={leagues} initialSort="matches" rowKey={(r) => r.id} />
-            </div>
+            </Panel>
 
             {withRange.length > 0 && (
-                <div className="pstats-panel" style={{ marginTop: 14 }}>
-                    <div className="pstats-head" style={{ marginBottom: 14 }}>
-                        <div>
-                            <h4 className="pstats-panel-title">Qué competición se os da mejor</h4>
-                            <p className="pstats-cap">Recorrido del acierto: del peor al mejor de cada liga</p>
-                        </div>
-                        <div className="pstats-legend">
-                            <span className="pstats-legend-item"><i style={{ background: 'var(--s-accent)', borderRadius: '50%' }} />Media</span>
-                            <span className="pstats-legend-item muted"><i style={{ background: 'var(--s-ink-3)', borderRadius: '50%' }} />Peor y mejor</span>
-                        </div>
-                    </div>
+                <Panel className="mt-4">
+                    <PanelHead
+                        title="Qué competición se os da mejor"
+                        caption="Recorrido del acierto: del peor al mejor de cada liga"
+                        extra={(
+                            <Legend>
+                                <LegendItem shape="dot" color="var(--pg-chart-1)">Media</LegendItem>
+                                <LegendItem muted shape="dot" color="var(--pg-ink-soft)">Peor y mejor</LegendItem>
+                            </Legend>
+                        )}
+                    />
                     <DotPlot
                         rows={[...withRange]
                             .sort((a, b) => b.accuracy - a.accuracy)
@@ -753,11 +678,11 @@ function TabLigas({ meta, year, getAvatarSrc, onPick }) {
                         to={to}
                         format={pct}
                     />
-                    <p className="pstats-note">
+                    <Note>
                         Un recorrido corto es una competición en la que todos andáis parecido. Las que
                         abren distancia son donde se decide la Pachanga.
-                    </p>
-                </div>
+                    </Note>
+                </Panel>
             )}
         </>
     );
@@ -767,21 +692,21 @@ function TabLigas({ meta, year, getAvatarSrc, onPick }) {
 //  Ficha de jugador
 // ═══════════════════════════════════════════════════════════════════════════
 
-function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, getAvatarSrc, ctl, chart, onPick, onCompare, onScope }) {
+function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, getAvatarSrc, chart, onPick, onCompare, onScope }) {
     const picker = (
-        <div className="pstats-filters" style={{ marginBottom: 14 }}>
-            <span className="pstats-filter-label">Jugador</span>
-            <Select
-                size={ctl}
-                aria-label="Jugador"
-                style={{ minWidth: 170 }}
-                value={focusId || null}
-                onChange={onPick}
-                options={conHuerfana(
-                    players.map(p => ({ value: p.user.id, label: p.user.username })),
-                    focusId
-                )}
-            />
+        <div className="mb-4 flex">
+            <Filter label="Jugador">
+                <Select
+                    aria-label="Jugador"
+                    className="sm:w-56"
+                    value={focusId || null}
+                    onChange={onPick}
+                    options={conHuerfana(
+                        players.map(p => ({ value: p.user.id, label: p.user.username })),
+                        focusId
+                    )}
+                />
+            </Filter>
         </div>
     );
 
@@ -790,7 +715,7 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
         return (
             <>
                 {picker}
-                <div className="pstats-panel">
+                <Panel>
                     <EmptyState
                         title={`${quien ? quien.username : 'Ese jugador'} no tiene datos en este ámbito`}
                         detail={scope && scope.type === 'league'
@@ -799,13 +724,13 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                         actionLabel={scope && scope.type === 'league' ? 'Ver la Pachanga entera' : undefined}
                         onAction={scope && scope.type === 'league' ? onScope : undefined}
                     />
-                </div>
+                </Panel>
             </>
         );
     }
 
     if (!detail || detail.kind !== 'jugador') {
-        return <>{picker}<div className="pstats-panel"><Skeleton active paragraph={{ rows: 6 }} /></div></>;
+        return <>{picker}<Panel><Skeleton lines={6} /></Panel></>;
     }
 
     const { player, rank, of, totals, average, byLeague, breakdown, weeks, teams, lonelyQuestions = [] } = detail;
@@ -828,26 +753,22 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
         <>
             {picker}
 
-            <div className="pstats-panel">
-                <div className="pstats-head" style={{ marginBottom: 0 }}>
-                    <div className="pstats-hero">
-                        <Face user={player} getAvatarSrc={getAvatarSrc} size={62} />
-                        <div>
-                            <h3 className="pstats-hero-name">{player.username}</h3>
-                            <div className="pstats-legend" style={{ marginTop: 6 }}>
-                                <span className="pstats-chip gold">{rank}.º de {of}</span>
-                                <span className="pstats-chip">{num(totals.pointsOfficial)} pts</span>
-                                <span className="pstats-chip">{totals.predictions} de {totals.matchesAvailable} partidos</span>
-                            </div>
+            <Panel className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-4">
+                    <Face user={player} getAvatarSrc={getAvatarSrc} size={62} />
+                    <div className="min-w-0">
+                        <h3 className="pg-title break-words text-2xl text-ink">{player.username}</h3>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className={GOLD}>{rank}.º de {of}</span>
+                            <span className={CHIP}>{num(totals.pointsOfficial)} pts</span>
+                            <span className={CHIP}>{totals.predictions} de {totals.matchesAvailable} partidos</span>
                         </div>
                     </div>
-                    <Button size={ctl} onClick={() => onCompare(player.id)}>
-                        Comparar con otro
-                    </Button>
                 </div>
-            </div>
+                <Button onClick={() => onCompare(player.id)}>Comparar con otro</Button>
+            </Panel>
 
-            <div className="pstats-kpis" style={{ marginTop: 14 }}>
+            <KpiGrid className="mt-4">
                 <KpiTile hero label="Acierto" value={pct(totals.accuracy)}
                          delta={Number(((totals.accuracy - average.accuracy) * 100).toFixed(1))}
                          deltaLabel={`sobre la media (${pct(average.accuracy)})`} />
@@ -860,15 +781,12 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                 <KpiTile label="Participación" value={pct(totals.participation)}
                          delta={Number(((totals.participation - average.participation) * 100).toFixed(1))}
                          deltaLabel={`sobre la media (${pct(average.participation)})`} />
-            </div>
+            </KpiGrid>
 
             {totals.questionsAvailable > 0 && (
-                <div className="pstats-panel" style={{ marginTop: 14 }}>
-                    <div style={{ marginBottom: 14 }}>
-                        <h4 className="pstats-panel-title">Preguntas</h4>
-                        <p className="pstats-cap">Aparte de los partidos · solo cuentan las ya corregidas</p>
-                    </div>
-                    <div className="pstats-kpis tres">
+                <Panel className="mt-4">
+                    <PanelHead title="Preguntas" caption="Aparte de los partidos · solo cuentan las ya corregidas" />
+                    <KpiGrid tres>
                         <KpiTile hero label="Acierto en preguntas" value={pct(totals.questionAccuracy)}
                                  delta={average.questionAccuracy == null ? undefined
                                      : Number(((totals.questionAccuracy - average.questionAccuracy) * 100).toFixed(1))}
@@ -877,29 +795,27 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                                  foot={`${pct(totals.questionAccuracyWhenAnswered)} de las que respondió`} />
                         <KpiTile label="Respondidas" value={pct(totals.questionParticipation)}
                                  foot={`${num(totals.questionsAnswered)} de ${num(totals.questionsAvailable)}`} />
-                    </div>
+                    </KpiGrid>
                     {lonelyQuestions.length > 0 && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
+                        <div className="mt-3.5 flex flex-col gap-2.5">
                             {lonelyQuestions.map(q => (
-                                <div key={q.questionId} className="pstats-moment" style={{ '--m-mark': chart.series[1], '--m-text': chart.text[1] }}>
-                                    <div className="pstats-moment-kind">Solo la acertó {player.username}</div>
-                                    <div className="pstats-moment-main">{q.text}</div>
-                                    <div className="pstats-moment-foot">
-                                        «{q.answer}» · {q.answers} respondieron · {q.league ? `${q.league}, ` : ''}jornada {q.week}
-                                    </div>
-                                </div>
+                                <Moment
+                                    key={q.questionId}
+                                    mark={chart.series[1]}
+                                    text={chart.text[1]}
+                                    kind={`Solo la acertó ${player.username}`}
+                                    main={q.text}
+                                    foot={`«${q.answer}» · ${q.answers} respondieron · ${q.league ? `${q.league}, ` : ''}jornada ${q.week}`}
+                                />
                             ))}
                         </div>
                     )}
-                </div>
+                </Panel>
             )}
 
-            <div className="pstats-panel-grid two">
-                <div className="pstats-panel">
-                    <div style={{ marginBottom: 14 }}>
-                        <h4 className="pstats-panel-title">Rendimiento por competición</h4>
-                        <p className="pstats-cap">Puntos conseguidos y puesto en cada una</p>
-                    </div>
+            <div className={TWO}>
+                <Panel>
+                    <PanelHead title="Rendimiento por competición" caption="Puntos conseguidos y puesto en cada una" />
                     {byLeague.map(b => (
                         <BulletBar
                             key={b.leagueId}
@@ -907,72 +823,64 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
                             value={b.pointsOfficial}
                             max={bestLeaguePoints}
                             variant="con-puesto"
-                            display={<>{num(b.pointsOfficial)}{b.rank && <span className={`pstats-chip${b.rank === 1 ? ' gold' : ''}`}>{b.rank}.º</span>}</>}
+                            display={<>{num(b.pointsOfficial)}{b.rank && <span className={b.rank === 1 ? GOLD : CHIP}>{b.rank}.º</span>}</>}
                             color={c.mark}
                             title={`${b.name} — ${b.pointsOfficial} pts`}
                         />
                     ))}
 
-                    <hr style={{ border: 0, borderTop: '1px solid var(--s-line)', margin: '18px 0' }} />
+                    <Divider className="my-4.5" />
 
-                    <h4 className="pstats-panel-title" style={{ marginBottom: 10 }}>
-                        Sus {num(totals.points)} puntos de predicción
-                    </h4>
+                    <PanelHead className="mb-2.5" title={`Sus ${num(totals.points)} puntos de predicción`} />
                     <StackedPointsBar
                         label={<span>Origen</span>}
                         parts={origins}
                         total={num(totals.points)}
                     />
-                    <div className="pstats-legend" style={{ marginTop: 10 }}>
-                        {origins.map(o => (
-                            <span key={o.key} className="pstats-legend-item">
-                                <i style={{ background: o.color }} />{o.name} · {o.value}
-                            </span>
-                        ))}
-                    </div>
+                    <Legend className="mt-2.5">
+                        {origins.map(o => <LegendItem key={o.key} color={o.color}>{o.name} · {o.value}</LegendItem>)}
+                    </Legend>
                     {breakdown.manual !== 0 && (
-                        <p className="pstats-note">
+                        <Note>
                             Además, <b>{signed(breakdown.manual, 0)} pts</b> añadidos a mano al cerrar las
                             ligas —los de dónde quedó su equipo favorito— que no salen de ninguna
                             predicción y por eso van fuera de la barra.
-                        </p>
+                        </Note>
                     )}
-                </div>
+                </Panel>
 
-                <div>
+                <div className="grid min-w-0 content-start gap-4">
                     {(teams.best || teams.worst) && (
-                        <div className="pstats-panel">
-                            <div style={{ marginBottom: 14 }}>
-                                <h4 className="pstats-panel-title">Equipos</h4>
-                                <p className="pstats-cap">Acierto parcial cuando ese equipo juega · mínimo 4 partidos</p>
-                            </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <Panel>
+                            <PanelHead title="Equipos" caption="Acierto parcial cuando ese equipo juega · mínimo 4 partidos" />
+                            <div className="flex flex-col gap-2.5">
                                 {teams.best && (
-                                    <div className="pstats-moment" style={{ '--m-mark': chart.series[3], '--m-text': chart.text[3] }}>
-                                        <div className="pstats-moment-kind">Se le da bien</div>
-                                        <div className="pstats-moment-main">{teams.best.name} · {teams.best.correct} de {teams.best.appearances}</div>
-                                        <div className="pstats-moment-foot">{pct(teams.best.accuracy)} de acierto parcial</div>
-                                    </div>
+                                    <Moment
+                                        mark={chart.series[3]}
+                                        text={chart.text[3]}
+                                        kind="Se le da bien"
+                                        main={`${teams.best.name} · ${teams.best.correct} de ${teams.best.appearances}`}
+                                        foot={`${pct(teams.best.accuracy)} de acierto parcial`}
+                                    />
                                 )}
                                 {teams.worst && (
-                                    <div className="pstats-moment" style={{ '--m-mark': chart.series[4], '--m-text': chart.text[4] }}>
-                                        <div className="pstats-moment-kind">Su bestia negra</div>
-                                        <div className="pstats-moment-main">{teams.worst.name} · {teams.worst.correct} de {teams.worst.appearances}</div>
-                                        <div className="pstats-moment-foot">{pct(teams.worst.accuracy)} de acierto parcial</div>
-                                    </div>
+                                    <Moment
+                                        mark={chart.series[4]}
+                                        text={chart.text[4]}
+                                        kind="Su bestia negra"
+                                        main={`${teams.worst.name} · ${teams.worst.correct} de ${teams.worst.appearances}`}
+                                        foot={`${pct(teams.worst.accuracy)} de acierto parcial`}
+                                    />
                                 )}
                             </div>
-                        </div>
+                        </Panel>
                     )}
 
                     {weeks.length > 0 && (
-                        <div className="pstats-panel" style={{ marginTop: 14 }}>
-                            <div style={{ marginBottom: 14 }}>
-                                <h4 className="pstats-panel-title">Aciertos semana a semana</h4>
-                                <p className="pstats-cap">Ganador y marcador, por competición y jornada</p>
-                            </div>
+                        <Panel>
+                            <PanelHead title="Aciertos semana a semana" caption="Ganador y marcador, por competición y jornada" />
                             <Heatmap rows={weeks} metric="exactScores" metricName="aciertos" />
-                        </div>
+                        </Panel>
                     )}
                 </div>
             </div>
@@ -984,12 +892,11 @@ function TabJugador({ detail, detailFailed, players, focusId, scope, colorOf, ge
 //  Comparar
 // ═══════════════════════════════════════════════════════════════════════════
 
-function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, themeName, getAvatarSrc, ctl, onPick, onScope }) {
+function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, themeName, getAvatarSrc, onPick, onScope }) {
     const pickers = (which, value) => (
         <Select
-            size={ctl}
             aria-label={which === 'a' ? 'Primer jugador' : 'Segundo jugador'}
-            style={{ minWidth: 150 }}
+            className="w-44 max-w-full"
             value={value || null}
             onChange={(v) => onPick(which, v)}
             options={conHuerfana(
@@ -999,27 +906,37 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
         />
     );
 
+    // Los dos huecos con su «VS»; con datos, cada uno lleva además quién es.
+    const versus = (left, right) => (
+        <div className="mb-4.5 grid items-center gap-3.5 min-[901px]:grid-cols-[1fr_auto_1fr]">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">{left}</div>
+            <span className="pg-title text-lg text-primary-ink">VS</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-3 min-[901px]:flex-row-reverse min-[901px]:text-right">{right}</div>
+        </div>
+    );
+    const who = (p) => (
+        <>
+            <Face user={p.user} getAvatarSrc={getAvatarSrc} size={48} />
+            <div className="min-w-0">
+                <div className="text-base font-extrabold text-ink">{p.user.username}</div>
+                <Cap>{p.rank}.º · {num(p.pointsOfficial)} pts</Cap>
+            </div>
+        </>
+    );
+
     if (aId === bId) {
         return (
-            <div className="pstats-panel">
-                <div className="pstats-vs" style={{ marginBottom: 18 }}>
-                    <div className="pstats-vs-side">{pickers('a', aId)}</div>
-                    <span className="pstats-vs-mid">VS</span>
-                    <div className="pstats-vs-side right">{pickers('b', bId)}</div>
-                </div>
-                <div className="pstats-empty">Elige dos jugadores distintos.</div>
-            </div>
+            <Panel>
+                {versus(pickers('a', aId), pickers('b', bId))}
+                <p className="m-0 py-6 text-center text-sm text-ink-soft">Elige dos jugadores distintos.</p>
+            </Panel>
         );
     }
 
     if (detailFailed) {
         return (
-            <div className="pstats-panel">
-                <div className="pstats-vs" style={{ marginBottom: 18 }}>
-                    <div className="pstats-vs-side">{pickers('a', aId)}</div>
-                    <span className="pstats-vs-mid">VS</span>
-                    <div className="pstats-vs-side right">{pickers('b', bId)}</div>
-                </div>
+            <Panel>
+                {versus(pickers('a', aId), pickers('b', bId))}
                 <EmptyState
                     title="Uno de los dos no tiene datos en este ámbito"
                     detail={scope && scope.type === 'league'
@@ -1028,12 +945,12 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
                     actionLabel={scope && scope.type === 'league' ? 'Ver la Pachanga entera' : undefined}
                     onAction={scope && scope.type === 'league' ? onScope : undefined}
                 />
-            </div>
+            </Panel>
         );
     }
 
     if (!detail || detail.kind !== 'comparar') {
-        return <div className="pstats-panel"><Skeleton active paragraph={{ rows: 6 }} /></div>;
+        return <Panel><Skeleton lines={6} /></Panel>;
     }
 
     const { a, b, headToHead, byLeague, divergent, questionsHeadToHead: qh } = detail;
@@ -1060,46 +977,21 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
 
     return (
         <>
-            <div className="pstats-panel">
-                <div className="pstats-vs" style={{ marginBottom: 18 }}>
-                    <div className="pstats-vs-side">
-                        <Face user={a.user} getAvatarSrc={getAvatarSrc} size={48} />
-                        <div>
-                            <div className="pstats-vs-name">{a.user.username}</div>
-                            <div className="pstats-vs-meta">{a.rank}.º · {num(a.pointsOfficial)} pts</div>
-                        </div>
-                        {pickers('a', aId)}
-                    </div>
-                    <span className="pstats-vs-mid">VS</span>
-                    <div className="pstats-vs-side right">
-                        <Face user={b.user} getAvatarSrc={getAvatarSrc} size={48} />
-                        <div style={{ textAlign: 'right' }}>
-                            <div className="pstats-vs-name">{b.user.username}</div>
-                            <div className="pstats-vs-meta">{b.rank}.º · {num(b.pointsOfficial)} pts</div>
-                        </div>
-                        {pickers('b', bId)}
-                    </div>
-                </div>
-
-                {/* Sin columnas fijas en línea: un estilo así gana a la media query y dejaba
-                    los tres recuadros de 100 px en un móvil, con «39 — 32» partido en tres
-                    líneas. El número de columnas lo decide .pstats-kpis.tres desde el CSS. */}
-                <div className="pstats-kpis tres">
+            <Panel>
+                {versus(<>{who(a)}{pickers('a', aId)}</>, <>{who(b)}{pickers('b', bId)}</>)}
+                <KpiGrid tres>
                     <KpiTile label="Partidos en común" value={num(headToHead.together)}
                              foot="ambos enviasteis predicción" />
                     <KpiTile hero label="Duelo directo" value={`${headToHead.aBetter} – ${headToHead.bBetter}`}
                              foot={`${headToHead.draws} empates`} />
                     <KpiTile label="Coincidencia de voto" value={pct(headToHead.agreement)}
                              foot={`${headToHead.sameVote} de ${headToHead.together}`} />
-                </div>
-            </div>
+                </KpiGrid>
+            </Panel>
 
-            <div className="pstats-panel-grid two">
-                <div className="pstats-panel">
-                    <div style={{ marginBottom: 14 }}>
-                        <h4 className="pstats-panel-title">Métrica a métrica</h4>
-                        <p className="pstats-cap">▲ marca quién gana cada una · los números llevan la magnitud</p>
-                    </div>
+            <div className={TWO}>
+                <Panel>
+                    <PanelHead title="Métrica a métrica" caption="▲ marca quién gana cada una · los números llevan la magnitud" />
                     {metrics.map(m => (
                         <CompareRow key={m.label} label={m.label} a={m.a} b={m.b}
                                     colorA={ca.mark} colorB={cb.mark} format={m.format} />
@@ -1107,21 +999,18 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
 
                     {byLeague.length > 0 && (
                         <>
-                            <hr style={{ border: 0, borderTop: '1px solid var(--s-line)', margin: '18px 0' }} />
-                            <h4 className="pstats-panel-title" style={{ marginBottom: 10 }}>Competición a competición</h4>
+                            <Divider className="my-4.5" />
+                            <PanelHead className="mb-2.5" title="Competición a competición" />
                             {byLeague.map(l => (
                                 <CompareRow key={l.leagueId} label={l.name.slice(0, 14)} a={l.a} b={l.b}
                                             colorA={ca.mark} colorB={cb.mark} format={num} />
                             ))}
                         </>
                     )}
-                </div>
+                </Panel>
 
-                <div className="pstats-panel">
-                    <div style={{ marginBottom: 14 }}>
-                        <h4 className="pstats-panel-title">Los partidos que os separaron</h4>
-                        <p className="pstats-cap">Votasteis distinto · mayor diferencia de puntos</p>
-                    </div>
+                <Panel>
+                    <PanelHead title="Los partidos que os separaron" caption="Votasteis distinto · mayor diferencia de puntos" />
                     {headToHead.together === 0 ? (
                         <EmptyState
                             title="No coincidisteis en ningún partido"
@@ -1133,37 +1022,31 @@ function TabComparar({ detail, detailFailed, players, aId, bId, scope, allIds, t
                             detail={`En los ${headToHead.together} partidos que compartisteis pusisteis el mismo ganador siempre. O pensáis parecido, o os copiáis.`}
                         />
                     ) : (
-                        <div className="pstats-tablewrap">
-                            <table className="pstats-table" style={{ minWidth: 0 }}>
-                                <thead>
-                                    <tr>
-                                        <th scope="col" className="left">Partido</th>
-                                        <th scope="col" className="left">Liga</th>
-                                        <th scope="col">{a.user.username}</th>
-                                        <th scope="col">{b.user.username}</th>
-                                        <th scope="col">Dif.</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {divergent.map(d => (
-                                        <tr key={d.matchId}>
-                                            <td className="left strong">
-                                                {d.teams.length ? d.teams.join(' vs ') : `Partido ${d.matchId}`}
-                                                {d.result ? ` ${d.result}` : ''}
-                                            </td>
-                                            <td className="left">{d.league.slice(0, 16)}</td>
-                                            <td>{d.aPoints}</td>
-                                            <td>{d.bPoints}</td>
-                                            <td style={{ color: d.diff > 0 ? ca.text : cb.text, fontWeight: 800 }}>
-                                                {d.diff > 0 ? `+${d.diff}` : d.diff}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <Table
+                            size="sm"
+                            caption="Partidos en los que votasteis distinto"
+                            rowKey="matchId"
+                            data={divergent}
+                            columns={[
+                                {
+                                    key: 'match', title: 'Partido', className: 'font-bold',
+                                    render: (_, d) => `${d.teams.length ? d.teams.join(' vs ') : `Partido ${d.matchId}`}${d.result ? ` ${d.result}` : ''}`,
+                                },
+                                { key: 'league', title: 'Liga', className: 'text-ink-soft', render: (_, d) => d.league.slice(0, 16) },
+                                { key: 'a', title: a.user.username, dataIndex: 'aPoints', align: 'right' },
+                                { key: 'b', title: b.user.username, dataIndex: 'bPoints', align: 'right' },
+                                {
+                                    key: 'diff', title: 'Dif.', align: 'right',
+                                    render: (_, d) => (
+                                        <span className="font-extrabold text-(color:--c)" style={{ '--c': d.diff > 0 ? ca.text : cb.text }}>
+                                            {d.diff > 0 ? `+${d.diff}` : d.diff}
+                                        </span>
+                                    ),
+                                },
+                            ]}
+                        />
                     )}
-                </div>
+                </Panel>
             </div>
         </>
     );

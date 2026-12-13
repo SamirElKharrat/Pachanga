@@ -1,12 +1,11 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { Avatar, Button, Typography } from 'antd';
-import { CloseOutlined, UserOutlined, TrophyOutlined } from '@ant-design/icons';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useMemo } from 'react';
+import { Trophy, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from '../../context/ThemeContext';
+import { Avatar, Button } from '../ui';
+import './css/winner.css';
 
-const { Text } = Typography;
-
-const CONFETTI_COLORS = ['var(--yellow)', 'var(--accent)', 'var(--success)', 'var(--danger)', 'var(--purple)', 'var(--flame)'];
+const CONFETTI_COLORS = ['var(--pg-accent)', 'var(--pg-info)', 'var(--pg-success)', 'var(--pg-primary)', 'var(--pg-rar-epico)', 'var(--pg-fallo)'];
 const CONFETTI_COUNT = 60;
 
 /**
@@ -45,201 +44,103 @@ function useConfettiPieces() {
 function WinnerCelebration({ visible, onClose, leagueName, username, points, avatarUrl, isCurrentUserWinner }) {
     const { isWorlds } = useTheme();
     const confettiPieces = useConfettiPieces();
-    const [styleSheet, setStyleSheet] = useState(null);
-
-    // Inject keyframes into a <style> tag on mount
-    useEffect(() => {
-        if (!visible) return;
-
-        const style = document.createElement('style');
-        style.textContent = `
-            @keyframes winnerConfettiFall {
-                0%   { transform: translateY(-20px) rotate(var(--rot-start)) translateX(0); opacity: 1; }
-                100% { transform: translateY(110vh) rotate(var(--rot-end)) translateX(var(--sway)); opacity: 0; }
-            }
-            @keyframes winnerTrophyFloat {
-                0%, 100% { transform: translateY(0); }
-                50%      { transform: translateY(-18px); }
-            }
-            @keyframes winnerGlow {
-                0%, 100% { text-shadow: 0 0 20px rgba(var(--warning-light-rgb),0.4), 0 0 60px rgba(var(--warning-light-rgb),0.15); }
-                50%      { text-shadow: 0 0 30px rgba(var(--warning-light-rgb),0.6), 0 0 80px rgba(var(--warning-light-rgb),0.25); }
-            }
-        `;
-        document.head.appendChild(style);
-        setStyleSheet(style);
-
-        return () => {
-            if (style.parentNode) style.parentNode.removeChild(style);
-        };
-    }, [visible]);
+    // Con movimiento reducido cada pieza sale ya en su sitio.
+    const still = useReducedMotion();
+    const enter = (from) => (still ? false : from);
+    const title = isCurrentUserWinner ? '¡ENHORABUENA!' : '¡TENEMOS GANADOR!';
 
     return (
         <AnimatePresence>
             {visible && (
                 <motion.div
                     key="winner-celebration"
-                    initial={{ opacity: 0 }}
+                    // Siempre en oscuro (o en Worlds), también con el tema claro.
+                    data-theme={isWorlds ? 'worlds' : 'dark'}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={title}
+                    initial={enter({ opacity: 0 })}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.4 }}
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        zIndex: 9999,
-                        background: 'rgba(0,0,0,0.85)',
-                        backdropFilter: 'blur(10px)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        overflow: 'hidden',
-                    }}
+                    transition={{ duration: still ? 0 : 0.4 }}
+                    className="fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden bg-canvas/95 px-4 font-body text-ink"
                 >
                     {/* ── Confetti ── */}
                     {confettiPieces.map((piece) => (
                         <div
                             key={piece.id}
+                            aria-hidden="true"
+                            className="wc-piece"
                             style={{
-                                position: 'absolute',
-                                top: -20,
-                                left: `${piece.left}%`,
-                                width: piece.size,
-                                height: piece.isRound ? piece.size : piece.size * 1.6,
-                                background: piece.color,
-                                borderRadius: piece.isRound ? '50%' : 2,
-                                opacity: 0,
-                                animation: `winnerConfettiFall ${piece.duration}s ${piece.delay}s ease-in infinite`,
+                                '--x': `${piece.left}%`,
+                                '--w': `${piece.size}px`,
+                                '--h': `${piece.isRound ? piece.size : piece.size * 1.6}px`,
+                                '--r': piece.isRound ? '50%' : '2px',
+                                '--c': piece.color,
+                                '--dur': `${piece.duration}s`,
+                                '--delay': `${piece.delay}s`,
                                 '--rot-start': `${piece.rotation}deg`,
                                 '--rot-end': `${piece.rotationEnd}deg`,
                                 '--sway': `${piece.swayAmount}px`,
-                                pointerEvents: 'none',
                             }}
                         />
                     ))}
 
                     {/* ── Trophy ── */}
                     <motion.div
-                        initial={{ scale: 0, rotate: -20 }}
+                        initial={enter({ scale: 0, rotate: -20 })}
                         animate={{ scale: 1, rotate: 0 }}
                         transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.2 }}
-                        style={{
-                            fontSize: 96,
-                            lineHeight: 1,
-                            animation: 'winnerTrophyFloat 3s ease-in-out infinite',
-                            marginBottom: 16,
-                            filter: 'drop-shadow(0 0 30px rgba(var(--warning-light-rgb),0.35))',
-                        }}
+                        className="mb-5"
                     >
-                        {isWorlds
-                            ? <span className="worlds-crest" role="img" aria-label="Campeonato Mundial"
-                                    style={{ width: 104, height: 104, display: 'block' }} />
-                            : '🏆'}
+                        <div className="wc-float">
+                            {isWorlds
+                                ? <span className="event-crest block size-[120px]" role="img" aria-label="Campeonato Mundial" />
+                                : <Trophy size={120} strokeWidth={1.75} aria-hidden="true" className="block text-accent [filter:drop-shadow(5px_5px_0_var(--pg-shadow-b))]" />}
+                        </div>
                     </motion.div>
 
                     {/* ── Title ── */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
+                    <motion.h2
+                        initial={enter({ opacity: 0, y: 30 })}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.4, duration: 0.5 }}
-                        style={{
-                            fontSize: 48,
-                            fontWeight: 900,
-                            letterSpacing: '0.04em',
-                            background: 'linear-gradient(to right, var(--warning-light), var(--warning), var(--warning-mid))',
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
-                            backgroundClip: 'text',
-                            color: 'transparent',
-                            textAlign: 'center',
-                            lineHeight: 1.1,
-                            animation: 'winnerGlow 2.5s ease-in-out infinite',
-                            marginBottom: 8,
-                            padding: '0 16px',
-                        }}
+                        className="pg-title mb-3 text-center text-[clamp(28px,7vw,64px)] leading-none text-accent [text-shadow:4px_4px_0_var(--pg-shadow-b)]"
                     >
-                        {isCurrentUserWinner ? '¡ENHORABUENA!' : '¡TENEMOS GANADOR!'}
-                    </motion.div>
+                        {title}
+                    </motion.h2>
 
                     <motion.div
-                        initial={{ opacity: 0, y: 20 }}
+                        initial={enter({ opacity: 0, y: 20 })}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.6, duration: 0.6 }}
-                        style={{
-                            fontSize: 20,
-                            fontWeight: 500,
-                            color: 'var(--text-muted)',
-                            marginBottom: 48,
-                            textAlign: 'center',
-                        }}
+                        className="mb-9 text-center text-[clamp(18px,3vw,24px)] text-ink [&_b]:text-accent"
                     >
-                        {isCurrentUserWinner ? (
-                            <>Has ganado <span style={{ color: 'var(--warning-light)', fontWeight: 700 }}>{leagueName}</span></>
-                        ) : (
-                            <><span style={{ color: 'var(--warning-light)', fontWeight: 700 }}>{username}</span> ha ganado <span style={{ color: 'var(--warning-light)', fontWeight: 700 }}>{leagueName}</span></>
-                        )}
+                        {isCurrentUserWinner
+                            ? <>Has ganado <b>{leagueName}</b></>
+                            : <><b>{username}</b> ha ganado <b>{leagueName}</b></>}
                     </motion.div>
 
-                    {/* ── User info pill ── */}
+                    {/* ── User info ── */}
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.8 }}
+                        initial={enter({ opacity: 0, scale: 0.8 })}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: 0.8, type: 'spring', stiffness: 200, damping: 18 }}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 14,
-                            background: 'rgba(var(--tint),0.07)',
-                            border: '1px solid rgba(var(--tint),0.12)',
-                            borderRadius: 999,
-                            padding: '10px 28px 10px 12px',
-                            marginBottom: 40,
-                        }}
+                        className="pg-card mb-9 flex max-w-full items-center gap-3.5 py-2.5 pl-3 pr-6"
                     >
-                        <Avatar
-                            src={avatarUrl}
-                            icon={<UserOutlined />}
-                            size={48}
-                            style={{
-                                border: '2px solid var(--warning-light)',
-                                boxShadow: '0 0 16px rgba(var(--warning-light-rgb),0.3)',
-                            }}
-                        />
-                        <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            <Text style={{ fontSize: 18, fontWeight: 700, color: 'var(--white)', lineHeight: 1.2 }}>
-                                {username}
-                            </Text>
-                            <Text style={{ fontSize: 14, color: 'var(--warning-light)', fontWeight: 600 }}>
-                                <TrophyOutlined style={{ marginRight: 4 }} />
+                        <Avatar src={avatarUrl} size={52} className="border-2 border-accent" />
+                        <div className="flex min-w-0 flex-col">
+                            <span className="pg-title truncate text-lg text-ink">{username}</span>
+                            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-accent tabular-nums">
+                                <Trophy size={14} aria-hidden="true" />
                                 {points} puntos
-                            </Text>
+                            </span>
                         </div>
                     </motion.div>
 
                     {/* ── Close button ── */}
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 1.2 }}
-                    >
-                        <Button
-                            type="primary"
-                            size="large"
-                            onClick={onClose}
-                            icon={<CloseOutlined />}
-                            style={{
-                                borderRadius: 999,
-                                padding: '8px 36px',
-                                height: 'auto',
-                                fontWeight: 600,
-                                background: 'linear-gradient(135deg, var(--warning-light), var(--warning-mid))',
-                                border: 'none',
-                                color: 'var(--black)',
-                                fontSize: 15,
-                            }}
-                        >
-                            Cerrar
-                        </Button>
+                    <motion.div initial={enter({ opacity: 0 })} animate={{ opacity: 1 }} transition={{ delay: still ? 0 : 1.2 }}>
+                        <Button variant="primary" size="lg" onClick={onClose} icon={<X size={18} />} autoFocus>Cerrar</Button>
                     </motion.div>
                 </motion.div>
             )}

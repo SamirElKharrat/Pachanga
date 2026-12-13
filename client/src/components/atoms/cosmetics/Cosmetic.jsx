@@ -1,6 +1,5 @@
 import React from 'react';
 import { useEquipped } from '../../../hooks/useCosmetics';
-import { useTheme } from '../../../context/ThemeContext';
 import '../css/cosmetics.css';
 
 /**
@@ -37,10 +36,9 @@ export function CosmeticFrame({ userId, frame, children }) {
  */
 export function CosmeticName({ userId, color, children }) {
     const equipped = useEquipped(userId);
-    const { isLightMode } = useTheme();
     const id = color !== undefined ? color : equipped.color;
     if (!id) return children;
-    return <span className={`cos-name ${id}${isLightMode ? ' is-light' : ''}`}>{children}</span>;
+    return <span className={`cos-name ${id}`}>{children}</span>;
 }
 
 /**
@@ -53,8 +51,7 @@ export function CosmeticName({ userId, color, children }) {
  */
 export function CosmeticTitle({ userId, title, style }) {
     const equipped = useEquipped(userId);
-    const { isLightMode } = useTheme();
     const label = title !== undefined ? title : equipped.title?.label;
     if (!label) return null;
-    return <span className={`cos-title${isLightMode ? ' is-light' : ''}`} style={style}>{label}</span>;
+    return <span className="cos-title" style={style}>{label}</span>;
 }

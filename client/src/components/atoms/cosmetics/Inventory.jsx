@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Avatar, Button, Card, Progress, Skeleton, Typography } from 'antd';
-import { UserOutlined, LockOutlined, CheckOutlined, ShopOutlined } from '@ant-design/icons';
+import { Store } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
-import { CoinIcon } from '../CoinBalance';
 import { refreshCosmetics } from '../../../hooks/useCosmetics';
 import { useTheme } from '../../../context/ThemeContext';
 import { CosmeticFrame, CosmeticName, CosmeticTitle } from './Cosmetic';
 import { Banner } from './Banner';
-import '../css/shop.css';
+import ShopItem, { ItemGrid, NameSample, OwnedTag, Price } from './ShopItem';
+import { isLegendary } from '../cards/holo';
+import { Avatar, Button, Card, Empty, Progress, Skeleton, Text } from '../../ui';
 
-const { Text } = Typography;
+/** Botón pequeño, pero de 44 px donde se toca con el dedo. */
+const SMALL_BTN = 'pointer-coarse:min-h-11';
 
 /** Los tipos de cosmético, en el orden en que se enseñan. */
 const KINDS = [
@@ -64,9 +65,9 @@ export default function Inventory({ user, preview = true }) {
         }
     };
 
-    if (!shop) return <Card><Skeleton active paragraph={{ rows: 6 }} /></Card>;
+    if (!shop) return <Card><Skeleton lines={6} /></Card>;
 
-    const cosmetics = shop.items.filter(i => i.kind !== 'card');
+    const cosmetics = (shop.items || []).filter(i => i.kind !== 'card');
     const unlocked = cosmetics.filter(i => owned[i.id]).length;
     const name = user?.username || 'Tú';
 
@@ -75,32 +76,34 @@ export default function Inventory({ user, preview = true }) {
         if (item.kind === 'frame') {
             return (
                 <CosmeticFrame frame={item.id}>
-                    <Avatar size={44} src={getAvatarSrc(user?.logo_url)} icon={<UserOutlined />} />
+                    <Avatar size={44} src={getAvatarSrc(user?.logo_url)} name={user?.username} />
                 </CosmeticFrame>
             );
         }
-        if (item.kind === 'color') return <span className="shop-name-sample"><CosmeticName color={item.id}>{name}</CosmeticName></span>;
-        if (item.kind === 'banner') return <Banner id={item.id} still={!owned[item.id]} className="shop-banner-thumb" />;
-        return <CosmeticTitle title={item.label} style={{ fontSize: 12 }} />;
+        if (item.kind === 'color') return <NameSample><CosmeticName color={item.id}>{name}</CosmeticName></NameSample>;
+        if (item.kind === 'banner') return <Banner id={item.id} still={!owned[item.id]} className="h-16 w-full rounded-[8px]" />;
+        return <CosmeticTitle title={item.label} />;
     };
 
+    if (cosmetics.length === 0) return <Card><Empty description="Ahora mismo no hay cosméticos en la tienda." /></Card>;
+
     return (
-        <div className="inventory">
-            <Card className="shop-section">
-                {preview && <div className="shop-me-row">
-                    <CosmeticFrame userId={user?.id}>
-                        <Avatar size={56} src={getAvatarSrc(user?.logo_url)} icon={<UserOutlined />} />
-                    </CosmeticFrame>
-                    <div className="shop-me-text" style={{ flex: 1 }}>
-                        <Text type="secondary" style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Así te ven</Text>
-                        <span className="shop-me-name"><CosmeticName userId={user?.id}>{name}</CosmeticName></span>
-                        <CosmeticTitle userId={user?.id} />
+        <div className="flex flex-col gap-5">
+            <Card>
+                {preview && (
+                    <div className="mb-3 flex items-center gap-3.5">
+                        <CosmeticFrame userId={user?.id}>
+                            <Avatar size={56} src={getAvatarSrc(user?.logo_url)} name={user?.username} />
+                        </CosmeticFrame>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                            <Text tone="soft" size="xs" strong>Así te ven</Text>
+                            <span className="text-lg font-bold leading-tight text-ink"><CosmeticName userId={user?.id}>{name}</CosmeticName></span>
+                            <CosmeticTitle userId={user?.id} />
+                        </div>
                     </div>
-                </div>}
-                <div className={`inv-progress${preview ? '' : ' alone'}`}>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Desbloqueados <b>{unlocked}</b> de {cosmetics.length}</Text>
-                    <Progress percent={Math.round((unlocked / cosmetics.length) * 100)} showInfo={false} size="small" strokeColor="var(--accent)" />
-                </div>
+                )}
+                <p className="m-0 mb-2 text-[13px] text-ink-soft">Desbloqueados <b className="text-ink">{unlocked}</b> de {cosmetics.length}</p>
+                <Progress value={Math.round((unlocked / cosmetics.length) * 100)} label="Cosméticos desbloqueados" />
             </Card>
 
             {KINDS.map(({ kind, title }) => {
@@ -108,26 +111,29 @@ export default function Inventory({ user, preview = true }) {
                     .sort((a, b) => Number(Boolean(owned[b.id])) - Number(Boolean(owned[a.id])));
                 const mine = items.filter(i => owned[i.id]).length;
                 return (
-                    <Card key={kind} className="shop-section" title={title} extra={<Text type="secondary" style={{ fontSize: 12 }}>{mine} de {items.length}</Text>}>
-                        <div className="shop-grid inv-grid">
+                    <Card key={kind} title={title} extra={<Text tone="soft" size="xs">{mine} de {items.length}</Text>}>
+                        <ItemGrid>
                             {items.map(item => {
                                 const o = owned[item.id];
                                 return (
-                                    <div key={item.id} className={`shop-item${o?.equipped ? ' on' : ''}${o ? '' : ' locked'}`}>
-                                        <div className="shop-item-look">{look(item)}</div>
-                                        <div className="shop-item-name">{o ? null : <LockOutlined style={{ marginRight: 6, fontSize: 12 }} />}{item.label}</div>
-                                        <div className="shop-item-foot">
-                                            {o?.equipped && <span className="shop-owned on"><CheckOutlined /> Puesto</span>}
-                                            {o && !o.equipped && <span className="shop-owned">Tuyo</span>}
-                                            {!o && <span className="shop-price"><CoinIcon size={13} /><b>{item.price}</b></span>}
-                                            {o?.equipped && <Button size="small" onClick={() => equip(item, false)} loading={busy === item.id}>Quitármelo</Button>}
-                                            {o && !o.equipped && <Button size="small" type="primary" ghost onClick={() => equip(item, true)} loading={busy === item.id}>Ponérmelo</Button>}
-                                            {!o && <Button size="small" icon={<ShopOutlined />} onClick={() => nav('/tienda')}>Tienda</Button>}
-                                        </div>
-                                    </div>
+                                    <ShopItem key={item.id} look={look(item)} name={item.label} on={o?.equipped} locked={!o} legendary={isLegendary(item)}>
+                                        {o ? (
+                                            <>
+                                                <OwnedTag on={o.equipped} />
+                                                <Button size="sm" className={SMALL_BTN} onClick={() => equip(item, !o.equipped)} loading={busy === item.id}>
+                                                    {o.equipped ? 'Quitármelo' : 'Ponérmelo'}
+                                                </Button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Price value={item.price} />
+                                                <Button size="sm" className={SMALL_BTN} icon={<Store size={14} />} onClick={() => nav('/tienda')}>Tienda</Button>
+                                            </>
+                                        )}
+                                    </ShopItem>
                                 );
                             })}
-                        </div>
+                        </ItemGrid>
                     </Card>
                 );
             })}

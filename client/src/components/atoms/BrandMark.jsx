@@ -1,73 +1,71 @@
 import React from 'react';
 import { useTheme } from '../../context/ThemeContext';
+import { cx } from '../ui';
+
+/** Cómo se lee el escudo de cada evento. */
+const EVENT_NAMES = {
+    worlds: 'Campeonato Mundial',
+    'first-stand': 'First Stand',
+    msi: 'Mid-Season Invitational',
+};
 
 /**
  * La marca de la web, en un solo sitio.
  *
- * Durante el mundial es el escudo de Worlds; el resto del año, el logo de La
- * Pachanga de siempre. Antes esto estaba escrito a mano en tres archivos, con su
- * `filter: invert(1)` condicional repetido en cada uno.
+ * Durante un evento es su escudo (Worlds, First Stand o MSI); el resto del año, el logo
+ * de La Pachanga de siempre. El logo no cambia con Pegatina.
  *
  * El escudo NO se sirve como imagen: es una silueta negra con transparencia, así
- * que se usa de máscara sobre un degradado de oro (`.worlds-crest`, en
- * styles/worlds.css). El mismo archivo vale para cualquier tamaño y color, y de
- * paso desaparece el `invert(1)`, que era un apaño para que el logo blanco se
- * viera sobre el tema claro.
+ * que se usa de máscara sobre su tinta (`.event-crest`, en
+ * styles/events.css). El logo de La Pachanga es blanco: en el tema claro se
+ * invierte (`light:invert`) para que se vea sobre papel.
  *
- * Los dos logos no tienen la misma forma —el de La Pachanga es apaisado, el
- * escudo es cuadrado—, así que cada uno lleva su medida. Pasar solo un `width`
- * dejaría el escudo enorme de alto.
+ * No tienen la misma forma —el de La Pachanga es apaisado, los escudos son cuadrados y el
+ * del MSI es un rótulo—, así que cada uno lleva su medida.
+ *
+ * Con `onClick` la marca es un botón (enfocable, con su nombre); sin él, una imagen.
  *
  * @param {Object} props
  * @param {number} props.logoWidth  - Ancho del logo de La Pachanga.
- * @param {number} props.crestSize  - Lado del escudo del mundial.
+ * @param {number} props.crestSize  - Lado del escudo del evento.
  * @param {boolean} [props.wordmark] - Añade «La Pachanga» bajo el escudo.
  * @param {Function} [props.onClick]
+ * @param {string} [props.className]
  * @param {Object} [props.style]
  */
-export default function BrandMark({ logoWidth = 120, crestSize = 54, wordmark = false, onClick, style = {} }) {
-    const { isWorlds, isLightMode } = useTheme();
+export default function BrandMark({ logoWidth = 120, crestSize = 54, wordmark = false, onClick, className, style }) {
+    const { event } = useTheme();
 
-    if (isWorlds) {
-        const escudo = (
+    const mark = event ? (
+        <span className="inline-flex flex-col items-center">
             <span
-                className="worlds-crest"
+                className="event-crest block shrink-0"
                 role="img"
-                aria-label="Campeonato Mundial"
-                onClick={wordmark ? undefined : onClick}
-                style={{
-                    width: crestSize,
-                    height: crestSize,
-                    display: 'block',
-                    flexShrink: 0,
-                    margin: '0 auto',
-                    cursor: onClick ? 'pointer' : undefined,
-                    ...style,
-                }}
+                aria-label={EVENT_NAMES[event]}
+                style={event === 'msi'
+                    ? { width: crestSize * 2.7, height: crestSize * 0.45 }
+                    : { width: crestSize, height: crestSize }}
             />
-        );
-        if (!wordmark) return escudo;
-        return (
-            <div onClick={onClick} style={{ cursor: onClick ? 'pointer' : undefined }}>
-                {escudo}
-                <span className="worlds-wordmark">La Pachanga</span>
-            </div>
-        );
-    }
-
-    return (
+            {wordmark && <span className="event-wordmark">La Pachanga</span>}
+        </span>
+    ) : (
         <img
             src="/pachanga_logo_blanco.webp"
             alt="La Pachanga"
-            className="pachanga-logo-img"
-            onClick={onClick}
-            style={{
-                width: logoWidth,
-                height: 'auto',
-                filter: isLightMode ? 'invert(1)' : 'none',
-                cursor: onClick ? 'pointer' : undefined,
-                ...style,
-            }}
+            className="pachanga-logo-img block h-auto light:invert"
+            style={{ width: logoWidth }}
         />
+    );
+
+    if (!onClick) return <span className={cx('inline-flex', className)} style={style}>{mark}</span>;
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className={cx('pg-focus inline-flex cursor-pointer rounded-[10px] border-0 bg-transparent p-1', className)}
+            style={style}
+        >
+            {mark}
+        </button>
     );
 }

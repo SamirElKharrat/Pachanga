@@ -1,4 +1,6 @@
 import React from 'react';
+import { cx } from '../../ui';
+import { ROW_LABEL } from './parts';
 
 /**
  * Una barra horizontal con una marca vertical de referencia.
@@ -23,16 +25,30 @@ function BulletBar({ label, value, max = 1, marker, display, color, title, varia
     const hasMarker = typeof marker === 'number' && !Number.isNaN(marker);
 
     return (
-        <div className={`pstats-bullet${variant ? ` ${variant}` : ''}`}>
-            <div className="pstats-bullet-label">{label}</div>
-            <div className="pstats-bullet-track" title={title}>
+        <div
+            className={cx(
+                'grid items-center gap-3 border-0 border-solid border-line py-2 [&+&]:border-t max-[520px]:gap-2',
+                variant === 'con-puesto'
+                    ? 'grid-cols-[104px_1fr_96px] max-[520px]:grid-cols-[84px_1fr_92px]'
+                    : 'grid-cols-[104px_1fr_62px] max-[520px]:grid-cols-[88px_1fr_58px]',
+            )}
+        >
+            <div className={ROW_LABEL}>{label}</div>
+            <div className="relative h-5 rounded-[6px] bg-raised" title={title}>
                 <span
-                    className="pstats-bullet-fill"
-                    style={{ width: pct(value), background: color || undefined }}
+                    className="absolute inset-y-0 left-0 w-(--w) rounded-[6px] bg-(--c)"
+                    style={{ '--w': pct(value), '--c': color || 'var(--pg-chart-1)' }}
                 />
-                {hasMarker && <span className="pstats-bullet-mark" style={{ left: pct(marker) }} />}
+                {hasMarker && (
+                    <span
+                        className="absolute -inset-y-[3px] left-(--x) w-[3px] rounded-[1px] bg-ink"
+                        style={{ '--x': pct(marker) }}
+                    />
+                )}
             </div>
-            <div className="pstats-bullet-value">{display ?? value}</div>
+            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap text-right text-[13px] font-extrabold tabular-nums text-ink">
+                {display ?? value}
+            </div>
         </div>
     );
 }

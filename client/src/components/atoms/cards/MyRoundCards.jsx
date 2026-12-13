@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Button } from 'antd';
-import { ThunderboltOutlined, ArrowRightOutlined } from '@ant-design/icons';
+import { Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '../../ui';
 import { API } from '../../../services/api';
 import { CardEmblem } from './CardArt';
 import { isRoundAim, matchName, playEffectText } from '../../../utils/cards';
@@ -16,13 +16,13 @@ function detail(p, matches) {
 }
 
 /**
- * En Inicio, debajo de la liga: tus cartas de la jornada que estás mirando, en corto.
- * Qué has jugado (y a quién), cuántas te quedan y si tienes la gratis de esa jornada.
+ * En la tarjeta de arriba de Inicio: tus cartas de la jornada que estás mirando, en corto.
+ * Qué has jugado (y a quién), si te quedan y si tienes la gratis de esa jornada.
  * Para jugarlas, Predicciones.
  *
  * @param {Object} props
  * @param {Object} props.league - Con `id` y `cards_enabled`.
- * @param {Object} props.round - La jornada elegida (`roundId`, `name`).
+ * @param {Object} props.round - La jornada elegida (`roundId`, `name`, `status`).
  * @param {Array<Object>} props.matches - Los partidos de la jornada, para nombrarlos.
  */
 export default function MyRoundCards({ league, round, matches = [] }) {
@@ -45,35 +45,30 @@ export default function MyRoundCards({ league, round, matches = [] }) {
     const left = Math.max(0, perRound - plays.filter(p => p.card.limited).length);
     const free = hand.hand.find(c => c.source === 'free' && c.round?.id === round.roundId);
 
+    const canPlay = left > 0 && round.status !== 'settled';
+
     return (
-        <div className="my-round-cards">
-            <div className="mrc-head">
-                <span className="mrc-title"><ThunderboltOutlined /> Tus cartas · {round.name}</span>
-                <span className="mrc-left">{left === 0 ? `Ya has jugado tus ${perRound}` : `Te ${left === 1 ? 'queda 1' : `quedan ${left}`} por jugar`}</span>
-            </div>
-            <div className="mrc-body">
-                {plays.length === 0 ? (
-                    <span className="mrc-empty">Aún no has jugado ninguna carta esta jornada.</span>
-                ) : plays.map(p => {
-                    const e = playEffectText(p);
-                    return (
-                        <div key={p.id} className={`mrc-play rar-${p.card.rarity}`}>
-                            <CardEmblem cardKey={p.key} />
-                            <div className="mrc-play-text">
-                                <b>{p.card.label}</b>
-                                <small>{detail(p, matches)}</small>
-                            </div>
-                            {p.key !== 'chivato' && <span className={`play-effect ${e.cls}`}>{e.text}</span>}
-                        </div>
-                    );
-                })}
-                {free && (
-                    <span className="mrc-free">Tienes un <b>{free.label}</b> gratis para esta jornada: si no lo juegas, caduca.</span>
-                )}
-                <Button type="link" size="small" className="mrc-go" onClick={() => nav('/predictions')}>
-                    {left > 0 ? 'Jugar cartas' : 'Ver en Predicciones'} <ArrowRightOutlined />
-                </Button>
-            </div>
-        </div>
+        <section className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3.5 pt-3" aria-label="Tus cartas de la jornada">
+            <h3 className="pg-title flex items-center gap-2 text-[15px] text-ink"><Zap size={16} aria-hidden="true" className="text-primary-ink" /> Cartas</h3>
+            {plays.length === 0 ? (
+                <span className="text-[13px] text-ink-soft">{canPlay ? `Te ${left === 1 ? 'queda 1' : `quedan ${left}`} por jugar` : 'No has jugado ninguna'}</span>
+            ) : plays.map(p => {
+                const e = playEffectText(p);
+                return (
+                    <div key={p.id} className={`mrc-play rar-${p.card.rarity}`}>
+                        <CardEmblem cardKey={p.key} />
+                        <b>{p.card.label}</b>
+                        <small>{detail(p, matches)}</small>
+                        {p.key !== 'chivato' && <span className={`play-effect ${e.cls}`}>{e.text}</span>}
+                    </div>
+                );
+            })}
+            <Button variant={canPlay ? 'primary' : 'ghost'} size="sm" className="ml-auto pointer-coarse:min-h-11" onClick={() => nav('/predictions')}>
+                {!canPlay ? 'Ver' : plays.length > 0 ? 'Jugar otra' : 'Jugar cartas'}
+            </Button>
+            {free && (
+                <span className="basis-full text-[13px] text-ink-soft">Tienes un <b className="text-ink">{free.label}</b> gratis para esta jornada: si no lo juegas, caduca.</span>
+            )}
+        </section>
     );
 }

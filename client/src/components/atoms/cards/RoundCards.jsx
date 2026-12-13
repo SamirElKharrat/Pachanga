@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Avatar, Drawer } from 'antd';
-import { UserOutlined } from '@ant-design/icons';
+import { Avatar, Drawer } from '../../ui';
 import { API } from '../../../services/api';
 import { useTheme as useAppTheme } from '../../../context/ThemeContext';
-import useIsMobile from '../../../hooks/useIsMobile';
 import { isRoundAim, matchName, playEffectText } from '../../../utils/cards';
 import '../css/cards.css';
 
@@ -48,7 +46,6 @@ export default function RoundCards({ league, round, matches = [] }) {
     const [plays, setPlays] = useState([]);
     const [open, setOpen] = useState(false);
     const { getAvatarSrc } = useAppTheme();
-    const isMobile = useIsMobile(576);
 
     useEffect(() => {
         if (!league?.cards_enabled || !round?.roundId) { setPlays([]); return; }
@@ -89,7 +86,7 @@ export default function RoundCards({ league, round, matches = [] }) {
                 <div className="rr-chips">
                     {top.map(p => (
                         <button key={p.id} type="button" className={`rr-chip rar-${p.card.rarity}`} onClick={() => setOpen(true)} title={sentence(p)}>
-                            <Avatar size={24} src={getAvatarSrc(p.user?.logo_url)} icon={<UserOutlined />} />
+                            <Avatar size={24} src={getAvatarSrc(p.user?.logo_url)} name={p.user?.username} />
                             <b>{p.mine ? 'Tú' : p.user?.username}</b>
                             <span className="rr-what">{chipText(p, isRoundAim(p.card.aim) ? null : matchOf(p))}</span>
                             {effect(p)}
@@ -105,11 +102,9 @@ export default function RoundCards({ league, round, matches = [] }) {
                 title={`Cartas de la ${round.name}`}
                 open={open}
                 onClose={() => setOpen(false)}
-                placement={isMobile ? 'bottom' : 'right'}
                 width={420}
-                height="80vh"
-                rootClassName="round-cards-drawer"
             >
+                <div className="p-5">
                 {groups.map(g => (
                     <div key={g.key} className="rcd-group">
                         <div className="rcd-title">{g.title}</div>
@@ -117,8 +112,8 @@ export default function RoundCards({ league, round, matches = [] }) {
                             {g.list.map(p => (
                                 <div key={p.id} className={`play-row rar-${p.card.rarity}`}>
                                     <div className="play-row-what">
-                                        <b style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                            <Avatar size={20} src={getAvatarSrc(p.user?.logo_url)} icon={<UserOutlined />} />
+                                        <b className="flex items-center gap-2">
+                                            <Avatar size={20} src={getAvatarSrc(p.user?.logo_url)} name={p.user?.username} />
                                             {sentence(p)}
                                         </b>
                                         {!p.revealed && <small>Solo la ves tú hasta que empiece</small>}
@@ -129,6 +124,7 @@ export default function RoundCards({ league, round, matches = [] }) {
                         </div>
                     </div>
                 ))}
+                </div>
             </Drawer>
         </>
     );

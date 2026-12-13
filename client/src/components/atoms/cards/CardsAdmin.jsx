@@ -1,11 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Popconfirm, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Empty, Popconfirm, Select, Tag, Text } from '../../ui';
+import AdminTable from '../admin/AdminTable';
 import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
 import { playEffectText } from '../../../utils/cards';
-import '../css/cards.css';
 
-const { Text } = Typography;
+const RARITY_TONE = { comun: 'comun', poco: 'poco', raro: 'raro', epico: 'epico', leg: 'legendario' };
+const EFFECT_TONE = { up: 'success', down: 'danger', zero: 'soft', pending: 'soft' };
+const TOUCH = 'pointer-coarse:min-h-11';
+
+/** Al borrar lo escrito en un buscador llega null: se sigue con lo que había. */
+const keep = (set) => (v) => { if (v !== null) set(v); };
 
 /**
  * Cartas en el panel de admin: en una liga, dar cartas a mano y ver (y anular) todo
@@ -87,25 +92,30 @@ export default function CardsAdmin() {
     };
 
     const columns = [
-        { title: 'Jornada', dataIndex: 'round_order', width: 80, render: (v) => (v ? `J${v}` : '—') },
-        { title: 'Jugador', render: (_, p) => p.user?.username || '—' },
+        { key: 'round', title: 'Jornada', dataIndex: 'round_order', width: 80, render: (v) => (v ? `J${v}` : '—') },
+        { key: 'user', title: 'Jugador', sortValue: p => p.user?.username, render: (_, p) => p.user?.username || '—' },
         {
+            key: 'card',
             title: 'Carta',
+            sortValue: p => p.card.label,
             render: (_, p) => (
-                <span className={`rar-${p.card.rarity}`} style={{ color: 'var(--rc)', fontWeight: 600 }}>{p.card.label}</span>
+                <Tag tone={RARITY_TONE[p.card.rarity]}>{p.card.label}</Tag>
             ),
         },
-        { title: 'Contra', render: (_, p) => p.target?.username || '' },
+        { key: 'target', title: 'Contra', sortValue: p => p.target?.username, render: (_, p) => p.target?.username || '' },
         {
+            key: 'effect',
             title: 'Vale',
+            sortValue: p => p.effect,
             render: (_, p) => {
-                if (p.key === 'chivato') return <Text type="secondary">—</Text>;
+                if (p.key === 'chivato') return <Text tone="soft">—</Text>;
                 const e = playEffectText(p);
-                return <span className={`play-effect ${e.cls}`}>{e.text}</span>;
+                return <Text strong tone={EFFECT_TONE[e.cls]} className="whitespace-nowrap tabular-nums">{e.text}</Text>;
             },
         },
         {
-            title: '',
+            key: 'actions',
+            title: <span className="sr-only">Acciones</span>,
             width: 110,
             render: (_, p) => (p.status === 'annulled'
                 ? <Tag>Anulada</Tag>
@@ -115,9 +125,11 @@ export default function CardsAdmin() {
                         description="Deja de contar, la carta no vuelve y la jornada se vuelve a puntuar."
                         okText="Anular"
                         cancelText="Cancelar"
+                        danger
+                        placement="left"
                         onConfirm={() => annul(p)}
                     >
-                        <Button size="small" danger>Anular</Button>
+                        <Button size="sm" variant="danger" className={TOUCH}>Anular</Button>
                     </Popconfirm>
                 )),
         },
@@ -135,19 +147,22 @@ export default function CardsAdmin() {
 
     const DUEL_STATUS = { pending: 'Esperando', accepted: 'Aceptado', resolved: 'Resuelto', declined: 'Rechazado', expired: 'Caducado', cancelled: 'Retirado', annulled: 'Anulado' };
     const duelColumns = [
-        { title: 'Jornada', render: (_, d) => d.round?.name || `J${d.round?.order ?? '?'}` },
-        { title: 'Duelo', render: (_, d) => <span><b>{d.challenger?.username}</b> reta a <b>{d.rival?.username}</b></span> },
-        { title: 'Apuesta', render: (_, d) => `${d.stake} ${d.stake_kind === 'points' ? 'pts' : 'pachanguitas'}` },
-        { title: 'Marcador', render: (_, d) => (d.score ? `${d.score.challenger} · ${d.score.rival}` : '—') },
+        { key: 'round', title: 'Jornada', sortValue: d => d.round?.order, render: (_, d) => d.round?.name || `J${d.round?.order ?? '?'}` },
+        { key: 'duel', title: 'Duelo', sortValue: d => d.challenger?.username, render: (_, d) => <span><b>{d.challenger?.username}</b> reta a <b>{d.rival?.username}</b></span> },
+        { key: 'stake', title: 'Apuesta', sortValue: d => d.stake, render: (_, d) => `${d.stake} ${d.stake_kind === 'points' ? 'pts' : 'pachanguitas'}` },
+        { key: 'score', title: 'Marcador', render: (_, d) => (d.score ? `${d.score.challenger} · ${d.score.rival}` : '—') },
         {
+            key: 'status',
             title: 'Estado',
+            sortValue: d => DUEL_STATUS[d.status] || d.status,
             render: (_, d) => {
                 const winner = d.winner_id ? [d.challenger, d.rival].find(u => u?.id === d.winner_id)?.username : null;
                 return <span>{DUEL_STATUS[d.status] || d.status}{d.status === 'resolved' ? (winner ? ` · gana ${winner}` : ' · empate') : ''}</span>;
             },
         },
         {
-            title: '',
+            key: 'actions',
+            title: <span className="sr-only">Acciones</span>,
             width: 110,
             render: (_, d) => (['annulled', 'declined', 'expired', 'cancelled'].includes(d.status)
                 ? null
@@ -157,83 +172,64 @@ export default function CardsAdmin() {
                         description="Deja de contar: cada uno recupera lo que apostó y la jornada se vuelve a puntuar."
                         okText="Anular"
                         cancelText="Cancelar"
+                        danger
+                        placement="left"
                         onConfirm={() => annulDuel(d)}
                     >
-                        <Button size="small" danger>Anular</Button>
+                        <Button size="sm" variant="danger" className={TOUCH}>Anular</Button>
                     </Popconfirm>
                 )),
         },
     ];
 
     return (
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <div className="flex flex-col gap-4">
             <Select
+                searchable
+                aria-label="Liga"
                 placeholder="Elige una liga"
                 value={leagueId}
-                onChange={setLeagueId}
-                showSearch
-                optionFilterProp="label"
+                onChange={keep(setLeagueId)}
                 options={leagues.map(l => ({ value: l.id, label: `${l.name}${l.cards_enabled ? ' · con cartas' : ''}` }))}
-                style={{ width: '100%', maxWidth: 420 }}
+                className="max-w-[420px]"
             />
             {league && !league.cards_enabled && (
                 <Alert
-                    type="info"
-                    showIcon
-                    message="Esta liga no juega cartas"
+                    tone="info"
+                    title="Esta liga no juega cartas"
                     description="Se activa editando la liga en la pestaña Ligas (Cards Enabled). Mientras esté apagado nadie puede jugar, aunque se puedan dar cartas."
                 />
             )}
-            <Row gutter={[16, 16]}>
-                <Col xs={24} lg={8}>
-                    <Card size="small" title="Dar una carta">
-                        <Space direction="vertical" style={{ width: '100%' }}>
-                            <Select placeholder="Jugador" value={userId} onChange={setUserId} options={players} showSearch optionFilterProp="label" style={{ width: '100%' }} />
-                            <Select
-                                placeholder="Carta"
-                                value={card}
-                                onChange={setCard}
-                                options={catalog.map(c => ({ value: c.key, label: c.label }))}
-                                style={{ width: '100%' }}
-                            />
-                            <Button type="primary" disabled={!userId || !card} loading={saving} onClick={grant}>Dar carta</Button>
-                            <Text type="secondary" style={{ fontSize: 12 }}>La mano no tiene límite.</Text>
-                        </Space>
-                    </Card>
-                </Col>
-                <Col xs={24} lg={16}>
-                    <Card size="small" title="Cartas jugadas">
-                        {plays.length === 0 && !loading ? (
-                            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Aún no se ha jugado ninguna carta en esta liga" />
-                        ) : (
-                            <Table
-                                rowKey="id"
-                                size="small"
-                                loading={loading}
-                                dataSource={plays}
-                                columns={columns}
-                                pagination={{ pageSize: 10, size: 'small' }}
-                                scroll={{ x: 'max-content' }}
-                            />
-                        )}
-                    </Card>
-                </Col>
-            </Row>
-            <Card size="small" title="Duelos">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <Card padding="sm" title="Dar una carta">
+                    <div className="flex flex-col items-start gap-3">
+                        <Select searchable aria-label="Jugador" placeholder="Jugador" value={userId} onChange={keep(setUserId)} options={players} />
+                        <Select
+                            aria-label="Carta"
+                            placeholder="Carta"
+                            value={card}
+                            onChange={setCard}
+                            options={catalog.map(c => ({ value: c.key, label: c.label }))}
+                        />
+                        <Button variant="primary" disabled={!userId || !card} loading={saving} onClick={grant}>Dar carta</Button>
+                        <Text tone="soft" size="xs">La mano no tiene límite.</Text>
+                    </div>
+                </Card>
+                <Card padding="sm" title="Cartas jugadas">
+                    {plays.length === 0 && !loading ? (
+                        <Empty compact description="Aún no se ha jugado ninguna carta en esta liga" />
+                    ) : (
+                        <AdminTable rowKey="id" caption="Cartas jugadas" loading={loading} data={plays} columns={columns} pageSize={10} />
+                    )}
+                </Card>
+            </div>
+            <Card padding="sm" title="Duelos">
                 {duels.length === 0 && !loading ? (
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Aún no hay duelos en esta liga" />
+                    <Empty compact description="Aún no hay duelos en esta liga" />
                 ) : (
-                    <Table
-                        rowKey="id"
-                        size="small"
-                        loading={loading}
-                        dataSource={duels}
-                        columns={duelColumns}
-                        pagination={{ pageSize: 10, size: 'small' }}
-                        scroll={{ x: 'max-content' }}
-                    />
+                    <AdminTable rowKey="id" caption="Duelos" loading={loading} data={duels} columns={duelColumns} pageSize={10} />
                 )}
             </Card>
-        </Space>
+        </div>
     );
 }

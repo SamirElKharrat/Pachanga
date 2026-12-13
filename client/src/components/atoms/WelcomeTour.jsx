@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Tour } from 'antd';
+import { Tour } from '../ui';
 
 /**
  * Los pasos del tour, en orden. Cada uno apunta a un elemento marcado con
@@ -16,7 +16,7 @@ const STEPS = [
     {
         target: 'predictions-grid',
         title: 'Predicciones de la semana',
-        description: 'Lo que ha puesto cada uno. Verde es pleno (ganador y marcador), ámbar solo el ganador y rojo fallo. Lo de los demás no se ve hasta que haces lo tuyo.',
+        description: 'Lo que ha puesto cada uno. Hay un color para el pleno (ganador y marcador), otro si solo acierta el ganador y rojo si falla. Lo de los demás no se ve hasta que haces lo tuyo.',
         placement: 'left',
     },
     {
@@ -57,13 +57,11 @@ export default function WelcomeTour({ open, onClose }) {
             .map(step => ({ ...step, element: document.querySelector(`[data-tour="${step.target}"]`) }))
             .filter(step => step.element && step.element.getClientRects().length > 0);
 
-        return visible.map((step, i) => ({
+        return visible.map(step => ({
             title: step.title,
             description: step.description,
             placement: step.placement,
             target: () => step.element,
-            prevButtonProps: { children: 'Anterior' },
-            nextButtonProps: { children: i === visible.length - 1 ? 'Empezar a jugar' : 'Siguiente' },
         }));
     }, [open]);
 
@@ -75,7 +73,7 @@ export default function WelcomeTour({ open, onClose }) {
             onClose={onClose}
             onFinish={onClose}
             steps={steps}
-            zIndex={1100}
+            labels={{ prev: 'Anterior', next: 'Siguiente', finish: 'Empezar a jugar' }}
         />
     );
 }

@@ -1,32 +1,32 @@
 import React, { useEffect, useState } from "react";
-import { Layout, Menu, Avatar, Image, Dropdown, Typography, Space, Modal, Radio, Switch, Divider, Button, theme, Drawer } from "antd";
-import Footer from "./Footer";
-import { useNavigate, useLocation } from "react-router-dom";
-import { useTheme } from "../../context/ThemeContext";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Field, Label, Description } from "@headlessui/react";
 import {
-    TeamOutlined,
-    UserOutlined,
-    FileTextOutlined,
-    TrophyOutlined,
-    SettingOutlined,
-    LogoutOutlined,
-    HomeOutlined,
-    BgColorsOutlined,
-    PlayCircleOutlined,
-    ThunderboltOutlined,
-    DesktopOutlined,
-    MoonOutlined,
-    SunOutlined,
-    ControlOutlined,
-    StarOutlined,
-    MenuOutlined,
-    BarChartOutlined,
-    FireOutlined,
-    InfoCircleOutlined,
-    QuestionCircleOutlined,
-    StopOutlined,
-    ShopOutlined,
-} from "@ant-design/icons";
+    BarChart3,
+    ChevronDown,
+    ChevronsLeft,
+    ChevronsRight,
+    CirclePlay,
+    FileText,
+    Flame,
+    House,
+    Info,
+    LogOut,
+    Menu as MenuIcon,
+    Monitor,
+    Moon,
+    Palette,
+    Settings,
+    ShoppingBag,
+    SlidersHorizontal,
+    Sun,
+    Trophy,
+    User,
+    CircleHelp,
+    Zap,
+} from "lucide-react";
+import Footer from "./Footer";
+import { useTheme } from "../../context/ThemeContext";
 import { API } from '../../services/api';
 import { showAlert } from './AlertInfo';
 import BrandMark from './BrandMark';
@@ -37,54 +37,56 @@ import { CosmeticFrame, CosmeticName, CosmeticTitle } from './cosmetics/Cosmetic
 import { BannerBackground } from './cosmetics/Banner';
 import { useEquipped } from '../../hooks/useCosmetics';
 import { refreshCoins } from '../../hooks/useCoins';
-import { croakOnce } from '../../utils/croak';
-import { GUILLE_ID } from '../../constants/pachanga';
+import { Avatar, Button, Divider, Drawer, Dropdown, Modal, Segmented, Switch, cx } from '../ui';
 
-const { Content, Sider, Header } = Layout;
-const { Text } = Typography;
+const SIDER_WIDTH = 240;
+const SIDER_COLLAPSED = 80;
 
-const getMenuItems = (isAdmin, navigate) => {
+/** «Hall of Flame»: la palabra «Flame» se enciende al pasar o al estar en la página (index.css). */
+const HallOfFlameLabel = () => (
+    <span className="hof-menu-item-wrapper">
+        <span className="hof-menu-prefix">Hall of </span>
+        <span className="hof-flame-holder">
+            <span className="hof-flame-base">Flame</span>
+            <span className="hof-flame-fire" aria-hidden="true">Flame</span>
+        </span>
+    </span>
+);
+
+const getMenuItems = (isAdmin) => {
     const items = [
-        { label: 'Inicio', key: '/', icon: <HomeOutlined />, onClick: () => navigate('/') },
-        { label: 'Ligas', key: '/leagues', icon: <TrophyOutlined />, onClick: () => navigate('/leagues') },
-        { label: 'Clasificación', key: '/clasificacion', 'data-tour': 'menu-standing', icon: <BarChartOutlined />, onClick: () => navigate('/clasificacion') },
-        // { label: 'Equipos', key: '/teams', icon: <TeamOutlined />, onClick: () => navigate('/teams') },
-        { label: 'Predicciones', key: '/predictions', 'data-tour': 'menu-predictions', icon: <FileTextOutlined />, onClick: () => navigate('/predictions') },
-        { label: 'Tienda', key: '/tienda', icon: <ShopOutlined />, onClick: () => navigate('/tienda') },
-        {
-            label: (
-                <span className="hof-menu-item-wrapper">
-                    <span className="hof-menu-prefix">Hall of </span>
-                    <span className="hof-flame-holder">
-                        <span className="hof-flame-base">Flame</span>
-                        <span className="hof-flame-fire" aria-hidden="true">Flame</span>
-                    </span>
-                </span>
-            ),
-            key: '/hall-of-flame',
-            icon: <FireOutlined className="hof-menu-fire-icon" />,
-            onClick: () => navigate('/hall-of-flame')
-        },
-        { label: '¿Esta Ganando Guille?', key: '/is-guille-winning', icon: <ThunderboltOutlined />, onClick: () => navigate('/is-guille-winning') },
+        { label: 'Inicio', to: '/', Icon: House },
+        { label: 'Ligas', to: '/leagues', Icon: Trophy },
+        { label: 'Clasificación', to: '/clasificacion', tour: 'menu-standing', Icon: BarChart3 },
+        { label: 'Predicciones', to: '/predictions', tour: 'menu-predictions', Icon: FileText },
+        { label: 'Tienda', to: '/tienda', Icon: ShoppingBag },
+        { label: 'Hall of Flame', node: <HallOfFlameLabel />, to: '/hall-of-flame', Icon: Flame, iconClass: 'hof-menu-fire-icon' },
+        { label: '¿Está Ganando Guille?', to: '/is-guille-winning', Icon: Zap },
     ];
-
-    if (isAdmin) {
-        items.push({
-            label: 'Administración',
-            key: '/admin',
-            icon: <ControlOutlined />,
-            onClick: () => navigate('/admin'),
-        });
-    }
-
+    if (isAdmin) items.push({ label: 'Administración', to: '/admin', Icon: SlidersHorizontal });
     return items;
 };
+
+/** Una fila de Opciones: icono, título y explicación a la izquierda; el control a la derecha. */
+function OptionRow({ icon, title, description, control, dim = false }) {
+    return (
+        <Field className={cx('flex items-center justify-between gap-3.5 py-4', dim && 'opacity-55')}>
+            <div className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden="true" className="inline-flex shrink-0 text-primary-ink">{icon}</span>
+                <div className="min-w-0">
+                    <Label className="block text-sm font-bold text-ink">{title}</Label>
+                    <Description className="m-0 text-xs text-ink-soft">{description}</Description>
+                </div>
+            </div>
+            {control}
+        </Field>
+    );
+}
 
 // ── Component ─────────────────────────────────────────────────────────────────
 const UserMenu = ({ children }) => {
     const [collapsed, setCollapsed] = useState(false);
     const [user, setUser] = useState(null);
-    const isGuille = user?.id === GUILLE_ID;
     const equippedTitle = Boolean(useEquipped(user?.id).title);
     const [optionsOpen, setOptionsOpen] = useState(false);
     const [changelogOpen, setChangelogOpen] = useState(false);
@@ -99,13 +101,20 @@ const UserMenu = ({ children }) => {
     const [drawerOpen, setDrawerOpen] = useState(false);
 
     // Context & settings
-    const { themePreference, changeTheme, isLightMode, gifsEnabled, toggleGifs, guillent, toggleGuillent, getAvatarSrc,
-        isWorlds, worldsSeason, changeModoWorlds } = useTheme();
+    const { themePreference, changeTheme, gifsEnabled, toggleGifs, getAvatarSrc,
+        isWorlds, worldsSeason, changeModoWorlds,
+        eventPreview, changeEventPreview, setAdminSession } = useTheme();
 
     const nav = useNavigate();
     const location = useLocation();
     const isAdmin = localStorage.getItem('admin') === 'true';
-    const { token } = theme.useToken();
+    const narrow = collapsed && !isMobile;   // barra plegada en escritorio
+
+    // Los temas de evento en pruebas solo se ven con la sesión de un admin abierta.
+    useEffect(() => {
+        setAdminSession(isAdmin);
+        return () => setAdminSession(false);
+    }, [isAdmin, setAdminSession]);
 
     // Se pide al abrir Opciones y no al cargar la web: es lo único que la usa, y no
     // hay motivo para gastar una llamada en cada visita.
@@ -157,11 +166,11 @@ const UserMenu = ({ children }) => {
     // La marca de agua del modo Worlds va fija a la ventana, pero el contenido
     // está desplazado por la barra lateral. Sin esto, el escudo aparece descentrado
     // hacia la izquierda. Se publica la anchura real para que el CSS la descuente.
+    const siderWidth = isMobile ? 0 : (collapsed ? SIDER_COLLAPSED : SIDER_WIDTH);
     useEffect(() => {
-        const ancho = isMobile ? 0 : (collapsed ? 80 : 240);
-        document.documentElement.style.setProperty('--shell-offset', `${ancho}px`);
+        document.documentElement.style.setProperty('--shell-offset', `${siderWidth}px`);
         return () => document.documentElement.style.setProperty('--shell-offset', '0px');
-    }, [isMobile, collapsed]);
+    }, [siderWidth]);
 
     // ── Tour de bienvenida ──
     // Se abre solo la primera vez que alguien entra, y luego cuando lo pide desde su
@@ -169,7 +178,6 @@ const UserMenu = ({ children }) => {
     // otra, primero se va a Inicio y se espera a que se pinte.
     //
     // 'idle' → 'pending' (pedido; espera a estar en Inicio, en escritorio) → 'open' → 'idle'.
-    // Antes eran dos booleanos, y nada impedía que estuvieran los dos a la vez.
     /** @type {['idle'|'pending'|'open', Function]} */
     const [tour, setTour] = useState('idle');
     const tourKey = user?.id ? `pachanga.tour.${user.id}` : null;
@@ -206,383 +214,319 @@ const UserMenu = ({ children }) => {
         }
     };
 
+    const go = (path) => {
+        nav(path);
+        if (isMobile) setDrawerOpen(false);
+    };
+
+    const logout = async () => {
+        try {
+            await API.post('/users/logout');
+        } catch (error) {
+            console.error("Logout error:", error);
+        }
+        localStorage.removeItem('admin');
+        showAlert('success', "Has cerrado sesión correctamente");
+        nav('/login');
+    };
+
     const userMenuItems = [
-        { key: 'profile', label: 'Mi Perfil', icon: <UserOutlined />, onClick: () => nav('/user') },
-        ...(isMobile ? [] : [{ key: 'tour', label: 'Ver tutorial', icon: <QuestionCircleOutlined />, onClick: startTour }]),
+        { key: 'profile', label: 'Mi Perfil', icon: <User size={16} />, onClick: () => go('/user') },
+        ...(isMobile ? [] : [{ key: 'tour', label: 'Ver tutorial', icon: <CircleHelp size={16} />, onClick: startTour }]),
         { type: 'divider' },
-        {
-            key: 'logout',
-            label: 'Cerrar sesión',
-            icon: <LogoutOutlined />,
-            danger: true,
-            onClick: async () => {
-                try {
-                    await API.post('/users/logout');
-                } catch (error) {
-                    console.error("Logout error:", error);
-                }
-                localStorage.removeItem('admin');
-                showAlert('success', "Has cerrado sesión correctamente");
-                nav('/login');
-            },
-        },
+        { key: 'logout', label: 'Cerrar sesión', icon: <LogOut size={16} />, danger: true, onClick: logout },
     ];
 
     const sidebarContent = (
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div className="flex min-h-full flex-col">
             {/* Logo */}
-            <div
-                className="p-4 d-flex align-items-center justify-content-center cursor-pointer logo-container"
-                style={{ cursor: 'pointer', flexShrink: 0 }}
-                onClick={() => {
-                    nav("/");
-                    if (isMobile) setDrawerOpen(false);
-                }}
-            >
+            <div className="flex shrink-0 items-center justify-center p-5">
                 <BrandMark
-                    logoWidth={(collapsed && !isMobile) ? 32 : 120}
-                    crestSize={(collapsed && !isMobile) ? 32 : 56}
-                    wordmark={!(collapsed && !isMobile)}
+                    logoWidth={narrow ? 32 : 120}
+                    crestSize={narrow ? 32 : 56}
+                    wordmark={!narrow}
+                    // El rótulo del MSI es más ancho que la barra plegada.
+                    className={narrow ? '[&_.event-crest]:max-w-14' : undefined}
+                    onClick={() => go('/')}
                 />
             </div>
 
-            {/* User Identity */}
-            <div style={{ padding: '0 16px', marginBottom: 24, flexShrink: 0 }}>
-                <Dropdown menu={{ items: userMenuItems }} trigger={['click']}>
-                    <div
-                        className="user-profile-trigger p-2 rounded transition-all cos-banner-host"
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            background: token.colorBgContainer,
-                            justifyContent: (collapsed && !isMobile) ? 'center' : 'flex-start',
-                            cursor: 'pointer',
-                            border: `1px solid ${token.colorBorder}`,
-                        }}
+            {/* Quién eres: tarjeta con tu banner; despliega el menú de usuario */}
+            <div className={cx('mb-5 shrink-0', narrow ? 'px-2' : 'px-4')}>
+                <Dropdown items={userMenuItems} anchor="bottom start" className={narrow ? undefined : 'w-(--button-width)'}>
+                    <button
+                        type="button"
+                        aria-label={narrow ? `Menú de ${user?.username ?? 'usuario'}` : undefined}
+                        className={cx(
+                            'cos-banner-host pg-focus flex w-full cursor-pointer items-center gap-3 rounded-[12px] border-2 border-sider-line bg-card p-2 text-left text-sider-ink transition-colors hover:border-edge',
+                            narrow && 'justify-center',
+                        )}
                     >
                         {/* Tu banner, de fondo de la tarjeta */}
-                        <BannerBackground userId={user?.id} veil="left" />
+                        <BannerBackground userId={user?.id} still veil="left" />
                         <CosmeticFrame userId={user?.id}>
-                            <Avatar
-                                size={(collapsed && !isMobile) ? 28 : 36}
-                                icon={<UserOutlined />}
-                                src={getAvatarSrc(user?.logo_url)}
-                                style={{ flexShrink: 0 }}
-                            />
+                            <Avatar size={narrow ? 28 : 36} src={getAvatarSrc(user?.logo_url)} name={user?.username} />
                         </CosmeticFrame>
-                        {(!(collapsed && !isMobile)) && (
-                            <div style={{ marginLeft: 12, overflow: 'hidden' }}>
-                                <Text strong style={{ fontSize: 13, display: 'block' }} ellipsis>
-                                    <CosmeticName userId={user?.id}>{user?.username}</CosmeticName>
-                                </Text>
-                                {/* El título, si lleva; si no, el rol de siempre. */}
-                                {equippedTitle
-                                    ? <CosmeticTitle userId={user?.id} style={{ display: 'block' }} />
-                                    : (
-                                        <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
-                                            {isAdmin ? 'Administrador' : 'Jugador'}
-                                        </Text>
-                                    )}
-                            </div>
+                        {!narrow && (
+                            <>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-[13px] font-bold">
+                                        <CosmeticName userId={user?.id}>{user?.username}</CosmeticName>
+                                    </span>
+                                    {/* El título, si lleva; si no, el rol de siempre. */}
+                                    {equippedTitle
+                                        ? <CosmeticTitle userId={user?.id} style={{ display: 'block' }} />
+                                        : <span className="block text-[11px] text-sider-muted">{isAdmin ? 'Administrador' : 'Jugador'}</span>}
+                                </span>
+                                <ChevronDown size={16} aria-hidden="true" className="shrink-0 opacity-60" />
+                            </>
                         )}
-                    </div>
+                    </button>
                 </Dropdown>
                 {/* Monedas: pinchando, al historial del perfil */}
-                <div style={{ display: 'flex', justifyContent: (collapsed && !isMobile) ? 'center' : 'flex-start', marginTop: 10 }}>
-                    <CoinBalance
-                        compact={collapsed && !isMobile}
-                        onClick={() => {
-                            nav('/user#monedas');
-                            if (isMobile) setDrawerOpen(false);
-                        }}
-                    />
+                <div className={cx('mt-2.5 flex', narrow ? 'justify-center' : '[&>span]:w-full [&_button]:w-full')}>
+                    <CoinBalance compact={narrow} onClick={() => go('/user#monedas')} />
                 </div>
             </div>
 
-            {/* Navigation */}
-            <Menu
-                theme={isLightMode ? "light" : "dark"}
-                mode="inline"
-                items={getMenuItems(isAdmin, (path) => {
-                    nav(path);
-                    if (isMobile) setDrawerOpen(false);
-                })}
-                selectedKeys={[location.pathname]}
-                className="border-0"
-                style={{ flex: 1 }}
-            />
+            {/* Navegación */}
+            <nav aria-label="Menú principal" className="flex-1">
+                <ul className="m-0 list-none p-0">
+                    {getMenuItems(isAdmin).map((item) => {
+                        const { label, node, to, tour: tourId, Icon, iconClass } = item;
+                        const current = location.pathname === to;
+                        return (
+                            <li key={to}>
+                                <Link
+                                    to={to}
+                                    data-tour={tourId}
+                                    aria-current={current ? 'page' : undefined}
+                                    aria-label={narrow ? label : undefined}
+                                    title={narrow ? label : undefined}
+                                    onClick={() => { if (isMobile) setDrawerOpen(false); }}
+                                    className={cx('pg-nav-item', narrow && 'justify-center px-0')}
+                                >
+                                    <Icon size={18} aria-hidden="true" className={cx('shrink-0', iconClass)} />
+                                    {!narrow && <span className="truncate">{node || label}</span>}
+                                </Link>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </nav>
 
-            {/* Options button at bottom */}
-            <div style={{ padding: '12px 16px', borderTop: `1px solid ${token.colorBorder}`, flexShrink: 0 }}>
+            {/* Opciones, abajo */}
+            <div className="shrink-0 border-t-2 border-sider-line px-3 py-3">
                 <Button
-                    type="text"
-                    icon={<SettingOutlined />}
+                    variant="ghost"
+                    block
+                    icon={<Settings size={18} />}
+                    aria-label={narrow ? 'Opciones' : undefined}
                     onClick={() => {
                         setOptionsOpen(true);
                         if (isMobile) setDrawerOpen(false);
                     }}
-                    style={{
-                        width: '100%',
-                        justifyContent: (collapsed && !isMobile) ? 'center' : 'flex-start',
-                        color: token.colorTextSecondary,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        paddingLeft: (collapsed && !isMobile) ? 0 : 8,
-                        transition: 'color 0.2s',
-                    }}
+                    className={cx('text-sider-muted hover:text-sider-ink', narrow ? 'justify-center' : 'justify-start pl-3')}
                 >
-                    {(!(collapsed && !isMobile)) && 'Opciones'}
+                    {!narrow && 'Opciones'}
                 </Button>
             </div>
+
+            {/* Plegar / desplegar (solo escritorio) */}
+            {!isMobile && (
+                <button
+                    type="button"
+                    onClick={() => setCollapsed(c => !c)}
+                    aria-label={collapsed ? 'Desplegar menú' : 'Plegar menú'}
+                    aria-expanded={!collapsed}
+                    className="pg-focus grid h-12 shrink-0 cursor-pointer place-items-center border-0 bg-canvas text-sider-muted transition-colors hover:text-sider-ink"
+                >
+                    {collapsed ? <ChevronsRight size={18} aria-hidden="true" /> : <ChevronsLeft size={18} aria-hidden="true" />}
+                </button>
+            )}
         </div>
     );
 
     return (
-        <Layout className="main-layout" style={{ minHeight: '100vh' }}>
-            {/* Desktop Sider */}
+        <div className="main-layout min-h-screen">
+            {/* Barra lateral de escritorio */}
             {!isMobile && (
-                <Sider
-                    collapsible
-                    collapsed={collapsed}
-                    onCollapse={val => setCollapsed(val)}
-                    breakpoint="lg"
-                    theme={isLightMode ? "light" : "dark"}
-                    width={240}
-                    style={{
-                        overflow: 'auto',
-                        height: '100vh',
-                        position: 'fixed',
-                        left: 0, top: 0, bottom: 0,
-                        zIndex: 1000,
-                        borderRight: `1px solid ${token.colorBorder}`,
-                        boxShadow: '4px 0 10px rgba(0,0,0,0.05)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                    }}
+                <aside
+                    className="fixed inset-y-0 left-0 z-[1000] overflow-y-auto overflow-x-hidden border-r-2 border-sider-line bg-sider text-sider-ink transition-[width] duration-200 motion-reduce:transition-none"
+                    style={{ width: siderWidth }}
                 >
                     {sidebarContent}
-                </Sider>
+                </aside>
             )}
 
-            {/* Mobile Drawer */}
+            {/* Cajón de móvil */}
             {isMobile && (
                 <Drawer
-                    placement="left"
-                    onClose={() => setDrawerOpen(false)}
                     open={drawerOpen}
+                    onClose={() => setDrawerOpen(false)}
+                    side="left"
                     width={280}
-                    styles={{ body: { padding: 0, background: token.colorBgContainer } }}
-                    closable={false}
+                    label="Menú"
+                    panelClassName="bg-sider text-sider-ink"
                 >
-                    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: token.colorBgContainer }}>
-                        {sidebarContent}
-                    </div>
+                    {sidebarContent}
                 </Drawer>
             )}
 
-            {/* Mobile Top Header */}
+            {/* Cabecera de móvil */}
             {isMobile && (
-                <Header
-                    style={{
-                        position: 'fixed',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: 56,
-                        lineHeight: '56px',
-                        padding: '0 16px',
-                        background: token.colorBgContainer,
-                        borderBottom: `1px solid ${token.colorBorder}`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        zIndex: 999,
-                    }}
-                >
+                <header className="fixed inset-x-0 top-0 z-[999] flex h-14 items-center justify-between gap-3 border-b-2 border-sider-line bg-sider px-3">
                     <Button
-                        type="text"
-                        icon={<MenuOutlined style={{ fontSize: 18, color: token.colorText }} />}
+                        variant="ghost"
+                        icon={<MenuIcon size={20} />}
+                        aria-label="Abrir menú"
+                        aria-expanded={drawerOpen}
                         onClick={() => setDrawerOpen(true)}
-                        style={{ width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                        className="size-11"
                     />
-                    <BrandMark logoWidth={100} crestSize={32} onClick={() => nav("/")} />
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {/* El logo es casi cuadrado: a 44px cabe en la cabecera de 56 sin salirse. */}
+                    <BrandMark logoWidth={44} crestSize={32} onClick={() => nav("/")} />
+                    <div className="flex items-center gap-2">
                         <CoinBalance compact onClick={() => nav('/user#monedas')} />
-                        <Avatar
-                            size={32}
-                            icon={<UserOutlined />}
-                            src={getAvatarSrc(user?.logo_url)}
-                            onClick={() => nav("/user")}
-                            style={{ cursor: 'pointer' }}
-                        />
+                        <button type="button" onClick={() => nav("/user")} aria-label="Mi perfil" className="pg-focus cursor-pointer rounded-full border-0 bg-transparent p-0">
+                            <Avatar size={32} src={getAvatarSrc(user?.logo_url)} name={user?.username} />
+                        </button>
                     </div>
-                </Header>
+                </header>
             )}
 
-            {/* ── Options Modal ── */}
+            {/* ── Opciones ── */}
             <Modal
-                title={<Space><SettingOutlined /><span>Configuración</span></Space>}
                 open={optionsOpen}
-                onCancel={() => setOptionsOpen(false)}
-                footer={null}
-                width={420}
+                onClose={() => setOptionsOpen(false)}
+                title="Configuración"
+                icon={<Settings size={18} />}
+                width="sm"
             >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 0, paddingTop: 4 }}>
-
+                <div className="flex flex-col">
                     {/* ── Modo Worlds ──
                         Solo aparece mientras hay mundial en curso. El resto del año esta
                         fila no existe, para no dejar en Opciones un interruptor que no
                         hace nada once meses de cada doce. */}
                     {worldsSeason && (
                         <>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0', gap: 14 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    <TrophyOutlined style={{ fontSize: 17, color: 'var(--accent)' }} />
-                                    <div>
-                                        <Text strong style={{ display: 'block', fontSize: 14 }}>Modo Worlds</Text>
-                                        <Text type="secondary" style={{ fontSize: 11 }}>
-                                            Activo mientras dure {worldsSeason.league?.name || 'el mundial'}. Apágalo para volver a tu tema de siempre.
-                                        </Text>
-                                    </div>
-                                </div>
-                                <Switch
-                                    checked={isWorlds}
-                                    onChange={v => changeModoWorlds(v)}
-                                    checkedChildren="Sí"
-                                    unCheckedChildren="No"
-                                />
-                            </div>
-                            <Divider style={{ margin: 0 }} />
+                            <OptionRow
+                                icon={<Trophy size={18} />}
+                                title="Modo Worlds"
+                                description={`Activo mientras dure ${worldsSeason.league?.name || 'el mundial'}. Apágalo para volver a tu tema de siempre.`}
+                                control={<Switch checked={isWorlds} onChange={changeModoWorlds} />}
+                            />
+                            <Divider />
                         </>
                     )}
 
                     {/* Apariencia */}
-                    <div style={{ padding: '16px 0', opacity: isWorlds ? 0.45 : 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-                            <BgColorsOutlined style={{ fontSize: 17, color: 'var(--accent)' }} />
+                    <div className={cx('py-4', isWorlds && 'opacity-55')}>
+                        <div className="mb-3.5 flex items-center gap-2.5">
+                            <Palette size={18} aria-hidden="true" className="shrink-0 text-primary-ink" />
                             <div>
-                                <Text strong style={{ display: 'block', fontSize: 14 }}>Apariencia del sitio web</Text>
-                                <Text type="secondary" style={{ fontSize: 11 }}>
+                                <p id="opt-theme-title" className="m-0 text-sm font-bold text-ink">Apariencia del sitio web</p>
+                                <p className="m-0 text-xs text-ink-soft">
                                     {isWorlds ? 'No disponible mientras el modo Worlds esté activo' : 'Elige el tema de la interfaz'}
-                                </Text>
+                                </p>
                             </div>
                         </div>
-                        <Radio.Group
+                        <Segmented
+                            aria-labelledby="opt-theme-title"
+                            block
                             value={themePreference}
-                            onChange={e => changeTheme(e.target.value)}
+                            onChange={changeTheme}
                             disabled={isWorlds}
-                            style={{ display: 'flex', gap: 8 }}
-                        >
-                            {[
-                                { value: 'system', label: 'Sistema', icon: <DesktopOutlined /> },
-                                { value: 'dark', label: 'Oscuro', icon: <MoonOutlined /> },
-                                { value: 'light', label: 'Claro', icon: <SunOutlined /> },
-                            ].map(opt => (
-                                <Radio.Button
-                                    key={opt.value}
-                                    value={opt.value}
-                                    style={{
-                                        flex: 1,
-                                        textAlign: 'center',
-                                        height: 38,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: 6,
-                                        fontSize: 13,
-                                    }}
-                                >
-                                    {opt.icon} {opt.label}
-                                </Radio.Button>
-                            ))}
-                        </Radio.Group>
+                            options={[
+                                { value: 'system', label: 'Sistema', icon: <Monitor size={16} /> },
+                                { value: 'dark', label: 'Oscuro', icon: <Moon size={16} /> },
+                                { value: 'light', label: 'Claro', icon: <Sun size={16} /> },
+                            ]}
+                        />
                     </div>
 
-                    <Divider style={{ margin: 0 }} />
+                    <Divider />
+
+                    {/* Temas de evento, en pruebas: solo para admin y solo en su navegador. */}
+                    {isAdmin && (
+                        <>
+                            <div className="py-4">
+                                <div className="mb-3.5 flex items-center gap-2.5">
+                                    <Trophy size={18} aria-hidden="true" className="shrink-0 text-primary-ink" />
+                                    <div>
+                                        <p id="opt-event-title" className="m-0 text-sm font-bold text-ink">Probar temas de evento</p>
+                                        <p className="m-0 text-xs text-ink-soft">
+                                            Solo para admin: lo ves tú, en este navegador. Worlds no tiene modo claro.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Segmented
+                                    aria-labelledby="opt-event-title"
+                                    block
+                                    size="sm"
+                                    className="whitespace-nowrap *:flex-auto"
+                                    value={eventPreview ?? 'none'}
+                                    onChange={(v) => changeEventPreview(v === 'none' ? null : v)}
+                                    options={[
+                                        { value: 'none', label: 'Ninguno' },
+                                        { value: 'worlds', label: 'Worlds' },
+                                        { value: 'first-stand', label: 'First Stand' },
+                                        { value: 'msi', label: 'MSI' },
+                                    ]}
+                                />
+                            </div>
+                            <Divider />
+                        </>
+                    )}
 
                     {/* Gifs */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <PlayCircleOutlined style={{ fontSize: 17, color: 'var(--success)' }} />
+                    <OptionRow
+                        icon={<CirclePlay size={18} />}
+                        title="Habilitar gifs"
+                        description="Controla si se muestran GIFs animados"
+                        control={<Switch checked={gifsEnabled} onChange={toggleGifs} />}
+                    />
+
+                    <Divider />
+
+                    {/* Versión: la de la entrada más reciente de las novedades. */}
+                    <div className="flex items-center justify-between gap-3.5 py-4">
+                        <div className="flex items-center gap-2.5">
+                            <Info size={18} aria-hidden="true" className="shrink-0 text-primary-ink" />
                             <div>
-                                <Text strong style={{ display: 'block', fontSize: 14 }}>Habilitar gifs</Text>
-                                <Text type="secondary" style={{ fontSize: 11 }}>Controla si se muestran GIFs animados</Text>
-                            </div>
-                        </div>
-                        <Switch
-                            checked={gifsEnabled}
-                            onChange={v => toggleGifs(v)}
-                            checkedChildren="Sí"
-                            unCheckedChildren="No"
-                        />
-                    </div>
-
-                    <Divider style={{ margin: 0 }} />
-
-                    {/* Guillen't: las ranas de ¿Está ganando Guille? */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <StopOutlined style={{ fontSize: 17, color: 'var(--danger)' }} />
-                            <div>
-                                <Text strong style={{ display: 'block', fontSize: 14 }}>Guillen't</Text>
-                                <Text type="secondary" style={{ fontSize: 11 }}>Quita las ranas de ¿Está ganando Guille?</Text>
-                            </div>
-                        </div>
-                        {/* Guille también ve la opción, pero a él no le funciona: cada
-                            vez que la pulsa solo le croa una rana. */}
-                        <Switch
-                            checked={isGuille ? false : guillent}
-                            onChange={v => (isGuille ? croakOnce() : toggleGuillent(v))}
-                            checkedChildren="Sí"
-                            unCheckedChildren="No"
-                        />
-                    </div>
-
-                    <Divider style={{ margin: 0 }} />
-
-                    {/* Versión. El número sale de version.js, que es donde se escribe
-                        la lista de cambios; aquí no hay nada que mantener. */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0', gap: 14 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <InfoCircleOutlined style={{ fontSize: 17, color: 'var(--accent)' }} />
-                            <div>
-                                <Text strong style={{ display: 'block', fontSize: 14 }}>Versión de la Pachanga</Text>
-                                <Text type="secondary" style={{ fontSize: 11 }}>
+                                <p className="m-0 text-sm font-bold text-ink">Versión de la Pachanga</p>
+                                <p className="m-0 text-xs text-ink-soft">
                                     {changelogLoading ? 'cargando…' : (appVersion || 'sin novedades')}
-                                </Text>
+                                </p>
                             </div>
                         </div>
-                        <Button size="small" disabled={!appVersion} onClick={() => setChangelogOpen(true)}>Ver más</Button>
+                        <Button size="sm" disabled={!appVersion} onClick={() => setChangelogOpen(true)}>Ver más</Button>
                     </div>
-
                 </div>
+
+                {/* Dentro de Opciones a propósito: un diálogo anidado es lo que Headless UI
+                    sabe apilar (el de fuera no se cierra al pulsar en el de dentro). */}
+                <ChangelogModal
+                    open={changelogOpen}
+                    onClose={() => setChangelogOpen(false)}
+                    entries={changelog}
+                    loading={changelogLoading}
+                />
             </Modal>
 
             <WelcomeTour open={tour === 'open' && !isMobile} onClose={closeTour} />
 
-            <ChangelogModal
-                open={changelogOpen}
-                onClose={() => setChangelogOpen(false)}
-                entries={changelog}
-                loading={changelogLoading}
-            />
-
-            {/* Main content */}
-            <Layout
-                className="site-layout transition-all"
-                style={{
-                    marginLeft: isMobile ? 0 : (collapsed ? 80 : 240),
-                    paddingTop: isMobile ? 56 : 0,
-                    background: 'transparent'
-                }}
+            {/* Contenido */}
+            <div
+                className="site-layout flex min-h-screen flex-col transition-[margin] duration-200 motion-reduce:transition-none"
+                style={{ marginLeft: siderWidth, paddingTop: isMobile ? 56 : 0 }}
             >
-                <Content style={{ margin: 0, minHeight: 'calc(100vh - 70px)' }}>
+                <main className="min-h-[calc(100vh-70px)]">
                     {children}
-                </Content>
+                </main>
                 <Footer />
-            </Layout>
-        </Layout>
+            </div>
+        </div>
     );
 };
 

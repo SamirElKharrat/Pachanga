@@ -1,4 +1,8 @@
 // main.jsx
+// Los estilos, lo primero: fijan el orden de las capas antes que el CSS de cualquier componente.
+import './styles/pegatina.css'
+import './styles/events.css'
+import './index.css'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import SessionGate from './components/route/SessionGate'
@@ -16,19 +20,18 @@ import HallOfFlame from './components/molecules/HallOfFlame'
 import Shop from './components/molecules/Shop'
 import PachangaStanding from './components/molecules/PachangaStanding'
 import IsGuilleWinning from './components/molecules/IsGuilleWinning'
-import './styles/tokens.css';
-import './styles/worlds.css';
-import './styles/buttons.css';
-import './index.css';
 import './components/atoms/AlertInfo' // Importamos para inicializar la configuración
 import AlertProvider from './components/atoms/AlertInfo'
-import { App } from 'antd';
 import { ThemeProvider } from './context/ThemeContext';
+import { ToastProvider } from './components/ui';
+import { pauseWhileScrolling } from './utils/pauseWhileScrolling';
+
+pauseWhileScrolling();
 
 function Root() {
   return (
     <ThemeProvider>
-      <App>
+      <ToastProvider>
         <AlertProvider>
           <BrowserRouter>
             <Routes>
@@ -56,7 +59,7 @@ function Root() {
             </Routes>
           </BrowserRouter>
         </AlertProvider>
-      </App>
+      </ToastProvider>
     </ThemeProvider>
   )
 }

@@ -1,7 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { ConfigProvider } from 'antd';
-import { pachangaTheme, pachangaLightTheme, pachangaWorldsTheme } from '../styles/theme';
-import { resolveTheme } from '../styles/resolveTheme';
+import { EVENTS, resolveTheme } from '../styles/resolveTheme';
 import { API } from '../services/api';
 
 const ThemeContext = createContext();
@@ -9,9 +7,9 @@ const ThemeContext = createContext();
 // Claves de localStorage, en un sitio para que no se dupliquen por ahí sueltas.
 const KEY_PREFERENCE   = 'pachanga_theme_preference';
 const KEY_GIFS         = 'pachanga_gifs_enabled';
-const KEY_GUILLENT     = 'pachanga_guillent';
 const KEY_WORLDS_CACHE = 'pachanga_worlds_season';
 const KEY_WORLDS_OPTOUT = 'pachanga_worlds_optout';
+const KEY_EVENT_PREVIEW = 'pachanga_event_preview';
 
 /**
  * Última respuesta conocida del servidor sobre si estamos en el mundial.
@@ -42,11 +40,6 @@ export const ThemeProvider = ({ children }) => {
         return localStorage.getItem(KEY_GIFS) !== 'false';
     });
 
-    // «Guillen't»: quita las ranas de ¿Está ganando Guille?. Apagado por defecto.
-    const [guillent, setGuillent] = useState(() => {
-        return localStorage.getItem(KEY_GUILLENT) === 'true';
-    });
-
     // ── Temporada de Worlds ──────────────────────────────────────────────────
     // `worldsSeason` es lo que dice el servidor: null o { theme, league }.
     // `worldsOptOut` es lo que dice el usuario desde Opciones.
@@ -54,6 +47,14 @@ export const ThemeProvider = ({ children }) => {
     const [worldsOptOut, setWorldsOptOut] = useState(() => {
         return localStorage.getItem(KEY_WORLDS_OPTOUT) === 'true';
     });
+
+    // ── Vista previa de un evento (solo admin) ───────────────────────────────
+    // El tema que un admin está probando desde Opciones: solo lo ve él, en su
+    // navegador. `adminSession` lo mantiene al día UserMenu, para que al cerrar
+    // sesión (o al entrar con otra cuenta) la web vuelva a su tema.
+    const [eventPreview, setEventPreview] = useState(() => localStorage.getItem(KEY_EVENT_PREVIEW));
+    const [adminSession, setAdminSession] = useState(() => localStorage.getItem('admin') === 'true');
+    const vistaPrevia = adminSession && EVENTS.includes(eventPreview) ? eventPreview : null;
 
     // Al arrancar, preguntar al servidor. El endpoint es público a propósito:
     // el login también necesita saberlo y ahí todavía no hay sesión.
@@ -111,57 +112,29 @@ export const ThemeProvider = ({ children }) => {
     const resolvedTheme = useMemo(() => resolveTheme({
         hayWorlds: !!worldsSeason,
         worldsOptOut,
+        vistaPrevia,
         themePreference,
         prefiereOscuro,
-    }), [worldsSeason, worldsOptOut, themePreference, prefiereOscuro]);
+    }), [worldsSeason, worldsOptOut, vistaPrevia, themePreference, prefiereOscuro]);
 
     const isWorlds = resolvedTheme === 'worlds';
+    const event = vistaPrevia ?? (isWorlds ? 'worlds' : null);
     const isLightMode = resolvedTheme === 'light';
 
-    const activeTheme = useMemo(() => {
-        switch (resolvedTheme) {
-            case 'worlds': return pachangaWorldsTheme;
-            case 'light': return pachangaLightTheme;
-            default: return pachangaTheme;
-        }
-    }, [resolvedTheme]);
-
-    // El gancho del que colgará todo el CSS del modo Worlds. Solo se marca cuando
-    // el mundial está activo; el resto del tiempo el atributo ni existe, de modo
-    // que ninguna regla nueva puede afectar a la web normal.
+    // El tema resuelto va a <html data-theme="dark|light|worlds">: de ahí cuelgan
+    // los bloques de variables de styles/pegatina.css. El evento, si lo hay, va a
+    // <html data-event>, para styles/events.css. El script en línea de index.html ya lo puso antes de que cargara
+    // React, para que no haya parpadeo; esto lo mantiene al día.
     useEffect(() => {
         const root = document.documentElement;
-        if (isWorlds) {
-            root.setAttribute('data-theme', 'worlds');
-        } else {
-            root.removeAttribute('data-theme');
-        }
-    }, [isWorlds]);
+        root.setAttribute('data-theme', resolvedTheme);
+        if (event) root.setAttribute('data-event', event);
+        else root.removeAttribute('data-event');
+    }, [resolvedTheme, event]);
 
-    // El tema claro también se marca en <html>, pero en un atributo aparte: así el CSS
-    // de los paneles nuevos (cartas, monedas, tienda) puede tener su versión clara sin
-    // tocar nada de lo que ya cuelga de data-theme.
-    useEffect(() => {
-        const root = document.documentElement;
-        if (isLightMode) root.setAttribute('data-color-mode', 'light');
-        else root.removeAttribute('data-color-mode');
-    }, [isLightMode]);
-
-    // Las fuentes del mundial se piden solo cuando hace falta. Cargarlas siempre
-    // sería penalizar a todo el mundo once meses al año por un tema que dura uno.
-    // No se retiran al apagar el modo: quitar el <link> no descarga nada y solo
-    // provocaría volver a pedirlas si se vuelve a encender.
-    useEffect(() => {
-        if (!isWorlds) return;
-        if (document.getElementById('worlds-fonts')) return;
-        const link = document.createElement('link');
-        link.id = 'worlds-fonts';
-        link.rel = 'stylesheet';
-        link.href = 'https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700'
-                  + '&family=Barlow:wght@300;400;500;600;700'
-                  + '&family=Barlow+Condensed:wght@500;600;700&display=swap';
-        document.head.appendChild(link);
-    }, [isWorlds]);
+    // Las fuentes (Archivo Black, Figtree, Oswald, Barlow) se piden en index.html.
+    // Google Fonts solo descarga el archivo de una familia cuando algo la usa, así
+    // que las de los eventos no cuestan nada el resto del año.
 
     // El título de la pestaña. El favicon NO se toca: el escudo es una silueta
     // negra sobre transparente y en una pestaña oscura sería invisible. Haría
@@ -180,15 +153,17 @@ export const ThemeProvider = ({ children }) => {
         localStorage.setItem(KEY_GIFS, enabled);
     };
 
-    const toggleGuillent = (enabled) => {
-        setGuillent(enabled);
-        localStorage.setItem(KEY_GUILLENT, enabled);
-    };
-
     /** Apagar o volver a encender el modo Worlds desde Opciones. */
     const changeModoWorlds = (enabled) => {
         setWorldsOptOut(!enabled);
         localStorage.setItem(KEY_WORLDS_OPTOUT, enabled ? 'false' : 'true');
+    };
+
+    /** Probar el tema de un evento; `null` lo quita. */
+    const changeEventPreview = (newEvent) => {
+        setEventPreview(newEvent);
+        if (newEvent) localStorage.setItem(KEY_EVENT_PREVIEW, newEvent);
+        else localStorage.removeItem(KEY_EVENT_PREVIEW);
     };
 
     return (
@@ -199,17 +174,18 @@ export const ThemeProvider = ({ children }) => {
             isLightMode,
             gifsEnabled,
             toggleGifs,
-            guillent,
-            toggleGuillent,
             // ── Worlds ──
             isWorlds,                                   // ¿se está viendo la piel del mundial?
             worldsSeason,                               // ¿hay mundial en curso, lo mire quien lo mire?
             worldsLeague: worldsSeason?.league ?? null, // nombre y escudo de la liga, para la marca
             changeModoWorlds,
+            // ── Eventos ──
+            event,                                      // el que se está viendo: 'worlds', 'first-stand', 'msi' o null
+            eventPreview: vistaPrevia,
+            changeEventPreview,
+            setAdminSession,
         }}>
-            <ConfigProvider theme={activeTheme}>
-                {children}
-            </ConfigProvider>
+            {children}
         </ThemeContext.Provider>
     );
 };

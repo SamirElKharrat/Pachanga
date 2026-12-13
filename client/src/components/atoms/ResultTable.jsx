@@ -1,44 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Avatar, Typography, Tag, Tooltip, Empty, Button } from 'antd';
-import { LeftOutlined, RightOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled, TrophyFilled } from '@ant-design/icons';
-
-const { Text } = Typography;
+import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
+import { Button, Empty, Tag, Tooltip, cx } from '../ui';
+import TeamCrest from './TeamCrest';
 
 const PAGE_SIZE = 5;
 
 const OUTCOME_CONFIG = {
-    correct: {
-        icon: <CheckCircleFilled style={{ color: 'var(--success)', fontSize: 16 }} />,
-        label: 'Acertado',
-        tagColor: 'success',
-        borderColor: 'rgba(var(--success-rgb),0.3)',
-        bg: 'rgba(var(--success-rgb),0.05)',
-        pts: '+0 pts',
-    },
-    partial: {
-        icon: <MinusCircleFilled style={{ color: 'var(--pred-acierto)', fontSize: 16 }} />,
-        label: 'Parcial',
-        tagColor: 'warning',
-        borderColor: 'rgba(var(--pred-acierto-rgb),0.3)',
-        bg: 'rgba(var(--pred-acierto-rgb),0.05)',
-        pts: '+0 pts',
-    },
-    wrong: {
-        icon: <CloseCircleFilled style={{ color: 'var(--danger)', fontSize: 16 }} />,
-        label: 'Fallido',
-        tagColor: 'error',
-        borderColor: 'rgba(var(--danger-rgb),0.25)',
-        bg: 'rgba(var(--danger-rgb),0.04)',
-        pts: '+0 pts',
-    },
-    nopred: {
-        icon: <MinusCircleFilled style={{ color: 'var(--text-faint)', fontSize: 16 }} />,
-        label: 'Sin predicción',
-        tagColor: 'default',
-        borderColor: 'rgba(var(--text-faint-rgb),0.2)',
-        bg: 'transparent',
-        pts: '—',
-    },
+    correct: { label: 'Acertado', tone: 'pleno', box: 'border-pleno/45 bg-pleno/8' },
+    partial: { label: 'Parcial', tone: 'acierto', box: 'border-acierto/45 bg-acierto/8' },
+    wrong: { label: 'Fallido', tone: 'fallo', box: 'border-fallo/40 bg-fallo/6' },
+    nopred: { label: 'Sin predicción', tone: undefined, box: 'border-line' },
 };
 
 /**
@@ -56,28 +27,14 @@ const getFormattedResult = (resultStr, isTeam1Winner) => {
  */
 const TeamAvatar = ({ team, isWinner }) => (
     <Tooltip title={team?.name}>
-        <div style={{ position: 'relative', flexShrink: 0 }}>
-            <Avatar
-                src={team?.logo_url}
-                shape="square"
-                size={isWinner ? 36 : 30}
-                style={{ opacity: isWinner ? 1 : 0.35 }}
-            />
+        <span className="relative inline-flex shrink-0">
+            <TeamCrest team={team} className={isWinner ? 'size-9' : 'size-[30px] opacity-40'} />
             {isWinner && (
-                <TrophyFilled
-                    style={{
-                        position: 'absolute',
-                        top: -5,
-                        right: -5,
-                        fontSize: 11,
-                        color: 'var(--pred-acierto)',
-                        background: 'rgba(0,0,0,0.75)',
-                        borderRadius: '50%',
-                        padding: 2,
-                    }}
-                />
+                <span className="absolute -top-1.5 -right-1.5 grid size-[18px] place-items-center rounded-full border border-edge bg-accent text-on-accent">
+                    <Trophy size={10} role="img" aria-label="Ganador" />
+                </span>
             )}
-        </div>
+        </span>
     </Tooltip>
 );
 
@@ -127,138 +84,79 @@ const ResultTable = ({ results, matches, userPredictions = [] }) => {
     const pageRows = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
     if (rows.length === 0) {
-        return <Empty description="Aún no hay resultados disponibles para esta liga." style={{ padding: '24px 0' }} />;
+        return <Empty description="Aún no hay resultados disponibles para esta liga." />;
     }
 
     return (
         <div>
-            {/* Cards list */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                 {pageRows.map(row => {
                     const cfg = OUTCOME_CONFIG[row.outcome];
-                    const formattedResult = getFormattedResult(row.result.result, row.isTeam1Winner);
                     return (
-                        <div
+                        <li
                             key={row.key}
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: '1fr auto',
-                                gap: '8px 12px',
-                                padding: '10px 12px',
-                                borderRadius: 10,
-                                border: `1px solid ${cfg.borderColor}`,
-                                background: cfg.bg,
-                                transition: 'all 0.2s',
-                            }}
+                            className={cx('flex items-center justify-between gap-3 rounded-[12px] border-2 px-3 py-2.5', cfg.box)}
                         >
-                            {/* Left: teams + score + vote */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-
-                                {/* Teams row */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                    <TeamAvatar team={row.team1} isWinner={row.isTeam1Winner} />
-
-                                    <div style={{ textAlign: 'center', minWidth: 48 }}>
-                                        <Text strong style={{ fontSize: 15, letterSpacing: 1 }}>
-                                            {formattedResult}
-                                        </Text>
-                                    </div>
-
-                                    <TeamAvatar team={row.team2} isWinner={!row.isTeam1Winner} />
-
-                                    <Text
-                                        type="secondary"
-                                        style={{
-                                            fontSize: 11,
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                            flex: 1,
-                                        }}
-                                    >
-                                        {row.team1?.name} vs {row.team2?.name}
-                                    </Text>
-                                </div>
-
-
+                            <div className="flex min-w-0 items-center gap-2">
+                                <TeamAvatar team={row.team1} isWinner={row.isTeam1Winner} />
+                                <b className="min-w-12 text-center text-[15px] font-extrabold tracking-wide tabular-nums">
+                                    {getFormattedResult(row.result.result, row.isTeam1Winner)}
+                                </b>
+                                <TeamAvatar team={row.team2} isWinner={!row.isTeam1Winner} />
+                                <span className="min-w-0 flex-1 truncate text-xs text-ink-soft">
+                                    {row.team1?.name} vs {row.team2?.name}
+                                </span>
                             </div>
 
-                            {/* Right: tag + points */}
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'flex-end',
-                                    justifyContent: 'center',
-                                    gap: 4,
-                                    flexShrink: 0,
-                                }}
-                            >
-                                <Tag
-                                    color={cfg.tagColor}
-                                    bordered={false}
-                                    style={{ margin: 0, fontSize: 10, fontWeight: 600 }}
-                                >
-                                    {cfg.label}
-                                </Tag>
-                                <Text type="secondary" style={{ fontSize: 11, fontWeight: 600 }}>
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                                <Tag tone={cfg.tone}>{cfg.label}</Tag>
+                                <span className="text-xs font-semibold tabular-nums text-ink-soft">
                                     {row.outcome === 'nopred' ? '—' : `+${row.pred?.points || 0} pts`}
-                                </Text>
+                                </span>
                             </div>
-                        </div>
+                        </li>
                     );
                 })}
-            </div>
+            </ul>
 
-            {/* Pagination controls */}
             {totalPages > 1 && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginTop: 14,
-                        paddingTop: 12,
-                        borderTop: '1px solid rgba(var(--slate-blue-rgb),0.12)',
-                    }}
-                >
+                <nav aria-label="Páginas del historial" className="mt-3.5 flex items-center justify-between border-t border-line pt-3">
                     <Button
-                        type="text"
-                        size="small"
-                        icon={<LeftOutlined />}
+                        variant="ghost"
+                        icon={<ChevronLeft size={18} />}
+                        aria-label="Página anterior"
                         disabled={page === 0}
                         onClick={() => setPage(p => p - 1)}
                     />
 
-                    {/* Dot indicators */}
-                    <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                    <div className="flex flex-wrap items-center justify-center">
                         {Array.from({ length: totalPages }).map((_, i) => (
                             <button
                                 key={i}
+                                type="button"
+                                aria-label={`Página ${i + 1}`}
+                                aria-current={i === page ? 'page' : undefined}
                                 onClick={() => setPage(i)}
-                                style={{
-                                    width: i === page ? 18 : 7,
-                                    height: 7,
-                                    borderRadius: 4,
-                                    border: 'none',
-                                    padding: 0,
-                                    background: i === page ? 'var(--accent)' : 'rgba(var(--slate-blue-rgb),0.3)',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.25s',
-                                    outline: 'none',
-                                }}
-                            />
+                                className="pg-focus grid h-11 min-w-6 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent p-0"
+                            >
+                                <span
+                                    className={cx(
+                                        'block h-2 rounded-full transition-all motion-reduce:transition-none',
+                                        i === page ? 'w-5 bg-primary' : 'w-2 bg-pendiente',
+                                    )}
+                                />
+                            </button>
                         ))}
                     </div>
 
                     <Button
-                        type="text"
-                        size="small"
-                        icon={<RightOutlined />}
+                        variant="ghost"
+                        icon={<ChevronRight size={18} />}
+                        aria-label="Página siguiente"
                         disabled={page >= totalPages - 1}
                         onClick={() => setPage(p => p + 1)}
                     />
-                </div>
+                </nav>
             )}
         </div>
     );

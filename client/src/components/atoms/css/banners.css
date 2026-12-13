@@ -5,21 +5,29 @@
    id del catálogo. Dibujados con CSS, sin imágenes de Riot.
 
    Solo se animan transform y opacity: nada de filtros ni desenfoques. `.still`
-   los deja quietos (en la clasificación, menos el tuyo) y se mueven al pasar el
-   ratón por encima de su `.cos-banner-host`. Los colores van fijos: un banner es
+   los deja quietos (menú, clasificación y tienda) y se mueven al pasar el ratón
+   por encima o por su `.cos-banner-host`. Los colores van fijos: un banner es
    un dibujo y debe verse igual en todos los temas. */
 
 .cos-banner { position: relative; overflow: hidden; isolation: isolate; height: 100%; min-height: 40px; }
 .cos-banner > i { position: absolute; pointer-events: none; font-style: normal; }
 .cos-banner-bg { position: absolute; inset: 0; z-index: 0; }
 .cos-banner-veil { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.cos-banner-veil.left { background: linear-gradient(90deg, rgba(15, 23, 42, 0.88) 25%, rgba(15, 23, 42, 0.35)); }
-.cos-banner-veil.sides { background: linear-gradient(90deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.5) 45%, rgba(15, 23, 42, 0.85) 100%); }
+.cos-banner-veil.left { background: linear-gradient(90deg, color-mix(in srgb, var(--pg-card) 90%, transparent) 25%, color-mix(in srgb, var(--pg-card) 38%, transparent)); }
+.cos-banner-veil.sides { background: linear-gradient(90deg, color-mix(in srgb, var(--pg-card) 93%, transparent) 0%, color-mix(in srgb, var(--pg-card) 55%, transparent) 45%, color-mix(in srgb, var(--pg-card) 88%, transparent) 100%); }
+/* En claro los banners, que son oscuros, dejan un gris donde no se leen los nombres: el velo
+   aguanta hasta donde acaba el texto y el dibujo asoma a su derecha. */
+[data-theme="light"] .cos-banner-veil.left { background: linear-gradient(90deg, color-mix(in srgb, var(--pg-card) 90%, transparent) 60%, color-mix(in srgb, var(--pg-card) 38%, transparent)); }
+[data-theme="light"] .cos-banner-veil.sides { background: linear-gradient(90deg, color-mix(in srgb, var(--pg-card) 93%, transparent) 0%, color-mix(in srgb, var(--pg-card) 88%, transparent) 50%, color-mix(in srgb, var(--pg-card) 45%, transparent) 72%, color-mix(in srgb, var(--pg-card) 88%, transparent) 100%); }
 
-.cos-banner.still *, .cos-banner.still::before, .cos-banner.still::after { animation-play-state: paused; }
-.cos-banner-host:hover .cos-banner.still *,
-.cos-banner-host:hover .cos-banner.still::before,
-.cos-banner-host:hover .cos-banner.still::after { animation-play-state: running; }
+/* La clase repetida le da peso para ganar al `animation` de cada banner, que va debajo. */
+.cos-banner.still.still *, .cos-banner.still.still::before, .cos-banner.still.still::after { animation-play-state: paused; }
+.cos-banner.still.still:hover *,
+.cos-banner-host:hover .cos-banner.still.still *,
+.cos-banner-host:hover .cos-banner.still.still::before,
+.cos-banner-host:hover .cos-banner.still.still::after,
+.cos-banner.still.still:hover::before,
+.cos-banner.still.still:hover::after { animation-play-state: running; }
 
 @keyframes bn-fall { from { transform: translate3d(0, -20px, 0) rotate(0deg); } to { transform: translate3d(var(--dx, 0px), 170px, 0) rotate(var(--rot, 0deg)); } }
 @keyframes bn-rise { from { transform: translate3d(0, 20px, 0) scale(1); opacity: 0; } 15% { opacity: 1; } to { transform: translate3d(var(--dx, 0px), -160px, 0) scale(0.4); opacity: 0; } }
@@ -48,12 +56,12 @@
 /* El Nexo */
 .banner_nexo { background: radial-gradient(40% 80% at 50% 50%, #1d4ed8, #0b1120 70%); }
 .banner_nexo .core { left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: radial-gradient(circle, #e0f2fe, #38bdf8 45%, transparent 70%); animation: bn-pulse 2s ease-in-out infinite; }
-.banner_nexo .ring { left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 1px dashed rgba(125, 211, 252, 0.45); animation: bn-spin 14s linear infinite; }
-.banner_nexo .ring.b { width: 200px; height: 200px; margin: -100px 0 0 -100px; animation-duration: 22s; animation-direction: reverse; border-style: dotted; }
+.banner_nexo .nexo-ring { left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 1px dashed rgba(125, 211, 252, 0.45); animation: bn-spin 14s linear infinite; }
+.banner_nexo .nexo-ring.b { width: 200px; height: 200px; margin: -100px 0 0 -100px; animation-duration: 22s; animation-direction: reverse; border-style: dotted; }
 
 /* Escenario de Worlds */
 .banner_escenario { background: linear-gradient(180deg, #05060b, #111827 70%, #1f2937); }
-.banner_escenario .beam { bottom: -10px; width: 90px; height: 220px; margin-left: -45px; transform-origin: 50% 100%; background: linear-gradient(0deg, rgba(245, 213, 118, 0), rgba(245, 213, 118, 0.28) 40%, transparent); clip-path: polygon(40% 100%, 60% 100%, 100% 0, 0 0); animation: bn-sweep var(--d, 6s) ease-in-out infinite; animation-delay: var(--delay); }
+.banner_escenario .beam { bottom: -10px; width: 90px; height: 220px; margin-left: -45px; transform-origin: 50% 100%; background: conic-gradient(from -11deg at 50% 100%, transparent, rgba(245, 213, 118, 0.26) 4deg 18deg, transparent 22deg); animation: bn-sweep var(--d, 6s) ease-in-out infinite; animation-delay: var(--delay); }
 .banner_escenario::after { content: ""; position: absolute; inset: auto 0 0; height: 14px; background: linear-gradient(90deg, #f5d576, #3b82f6, #f5d576); opacity: 0.35; }
 
 /* Confeti de campeón */
@@ -94,14 +102,14 @@
 .banner_sombra .p { bottom: 10%; width: 3px; height: 3px; border-radius: 50%; background: #5eead4; box-shadow: 0 0 6px #2dd4bf; animation: bn-rise var(--d, 5s) ease-out infinite; animation-delay: var(--delay); }
 
 @media (prefers-reduced-motion: reduce) {
-  .cos-banner *, .cos-banner::before, .cos-banner::after { animation: none !important; }
+  /* La clase repetida le da peso para ganar a cada banner sin !important */
+  .cos-banner.cos-banner.cos-banner *, .cos-banner.cos-banner::before, .cos-banner.cos-banner::after { animation: none; }
 }
 
 /* El contenedor de un banner de fondo: todo lo que no es el banner va por encima. */
 .cos-banner-host { position: relative; overflow: hidden; isolation: isolate; }
-/* :where() deja la regla sin peso, para que lo que ya va en absolute lo siga estando. */
-.cos-banner-host > :where(:not(.cos-banner-bg):not(.cos-banner-veil)) { position: relative; z-index: 2; }
-
-/* En el tema claro el texto es oscuro: el velo pasa a ser claro. */
-[data-color-mode="light"] .cos-banner-veil.left { background: linear-gradient(90deg, rgba(255, 255, 255, 0.9) 25%, rgba(255, 255, 255, 0.4)); }
-[data-color-mode="light"] .cos-banner-veil.sides { background: linear-gradient(90deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.6) 45%, rgba(255, 255, 255, 0.9) 100%); }
+/* En la capa base: así cede ante cualquier clase que ya coloque a ese hijo
+   (`absolute`, o una clase propia en absolute). */
+@layer base {
+  .cos-banner-host > :where(:not(.cos-banner-bg):not(.cos-banner-veil)) { position: relative; z-index: 2; }
+}

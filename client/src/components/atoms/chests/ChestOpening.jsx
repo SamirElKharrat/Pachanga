@@ -1,14 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from 'antd';
-import { SoundOutlined, MutedOutlined } from '@ant-design/icons';
+import { Volume2, VolumeX } from 'lucide-react';
+import { useTheme } from '../../../context/ThemeContext';
+import { Button } from '../../ui';
+import { HoloFrame } from '../cards/CardArt';
 import { ChestBody, ChestLid, EsportsChestDefs } from './EsportsChest';
 import { isSoundOn, revealSound, setSoundOn, stepSound } from './chestSound';
 import '../css/chest-opening.css';
 
-/** Las rarezas en orden y su color. Fijos: la apertura siempre va sobre fondo oscuro. */
+/** Las rarezas en orden y su color, el del tema. */
 const RARITIES = ['comun', 'poco', 'raro', 'epico', 'leg'];
-const RARITY_COLOR = { comun: '#cbd5e1', poco: '#10b981', raro: '#3b82f6', epico: '#a855f7', leg: '#f5d576' };
+const RARITY_COLOR = {
+    comun: 'var(--pg-rar-comun)',
+    poco: 'var(--pg-rar-poco)',
+    raro: 'var(--pg-rar-raro)',
+    epico: 'var(--pg-rar-epico)',
+    leg: 'var(--pg-rar-leg)',
+};
 
 const STEP = 520;      // entre una subida de color y la siguiente
 const FIRST = 250;     // el primer paso (gris), en cuanto se pulsa
@@ -47,6 +55,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
  * @param {Function} [props.onAgain] - Si se puede abrir otro.
  */
 export default function ChestOpening({ chestName, prize, prizeLook, prizeShort, note, onClose, onAgain }) {
+    const { resolvedTheme } = useTheme();
     const [step, setStep] = useState(-1);
     const [phase, setPhase] = useState('charging'); // charging → squash → revealed → idle
     const [rings, setRings] = useState([]);
@@ -116,19 +125,21 @@ export default function ChestOpening({ chestName, prize, prizeLook, prizeShort, 
     return createPortal(
         <div
             className={classes}
+            // Siempre sobre oscuro: en el tema claro, con los tokens del oscuro.
+            data-theme={resolvedTheme === 'worlds' ? 'worlds' : 'dark'}
             role="dialog"
             aria-modal="true"
             aria-label={chestName}
             style={{
                 '--rc': final,
-                '--gem': stepRarity && !opened ? RARITY_COLOR[stepRarity] : opened ? final : '#38bdf8',
+                '--gem': stepRarity && !opened ? RARITY_COLOR[stepRarity] : opened ? final : 'var(--pg-info)',
                 '--amp': String(1.2 + Math.max(0, step) * 1.1),
                 '--speed': `${Math.max(0.18, 0.5 - Math.max(0, step) * 0.08)}s`,
             }}
         >
             <EsportsChestDefs />
-            <button type="button" className="co-sound" onClick={toggleSound} aria-label={sound ? 'Quitar el sonido' : 'Poner el sonido'} title={sound ? 'Quitar el sonido' : 'Poner el sonido'}>
-                {sound ? <SoundOutlined /> : <MutedOutlined />}
+            <button type="button" className="pg-focus absolute right-[max(16px,env(safe-area-inset-right,0px))] top-[max(12px,env(safe-area-inset-top,0px))] z-10 grid size-11 cursor-pointer place-items-center rounded-full border-2 border-edge bg-card text-ink hover:bg-raised" onClick={toggleSound} aria-label={sound ? 'Quitar el sonido' : 'Poner el sonido'} title={sound ? 'Quitar el sonido' : 'Poner el sonido'}>
+                {sound ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
             </button>
             <div className="co-name">{chestName}</div>
 
@@ -154,9 +165,11 @@ export default function ChestOpening({ chestName, prize, prizeLook, prizeShort, 
                 <div className="co-prize">
                     <div className="co-prize-float">
                         <div className="co-card">
+                            {prize?.rarity === 'leg' && <HoloFrame />}
                             <span className="co-card-rar">{prize?.rarityLabel}</span>
                             <div className="co-card-look">{prizeLook}</div>
                             <b>{prizeShort}</b>
+                            <span className="co-shine" />
                         </div>
                     </div>
                 </div>
@@ -169,7 +182,7 @@ export default function ChestOpening({ chestName, prize, prizeLook, prizeShort, 
                         <div className="co-label">{prize.label}{prize.guaranteed ? ' · por la garantía' : ''}</div>
                         {note && <div className="co-note">{note}</div>}
                         <div className="co-actions">
-                            <Button type="primary" onClick={onClose} autoFocus>Vale</Button>
+                            <Button variant="primary" onClick={onClose} autoFocus>Vale</Button>
                             {onAgain && <Button onClick={onAgain}>Abrir otro</Button>}
                         </div>
                     </>

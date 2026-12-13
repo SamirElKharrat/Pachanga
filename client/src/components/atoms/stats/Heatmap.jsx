@@ -1,4 +1,19 @@
 import React from 'react';
+import { cx } from '../../ui';
+
+/** Cinco pasos de un solo tono; `na` es «no había partidos». */
+const TONE = {
+    na: 'shadow-[inset_0_0_0_1px_var(--pg-line)]',
+    0: 'bg-raised',
+    1: 'bg-chart-1/30',
+    2: 'bg-chart-1/50',
+    3: 'bg-chart-1/75',
+    4: 'bg-chart-1',
+};
+const CELL = 'block aspect-square min-h-[15px] rounded-[3px]';
+
+/** Muestra de la leyenda. */
+const Key = ({ v }) => <i aria-hidden="true" className={cx('block size-[13px] rounded-[3px]', TONE[v])} />;
 
 /**
  * Mapa de aciertos por competición y jornada.
@@ -30,25 +45,25 @@ function Heatmap({ rows, metric = 'exactScores', metricName = 'aciertos' }) {
     return (
         <div>
             <div
-                className="pstats-heat"
-                style={{ gridTemplateColumns: `72px repeat(${weeks.length}, minmax(0, 1fr))` }}
+                className="grid grid-cols-(--cols) items-center gap-[3px]"
+                style={{ '--cols': `72px repeat(${weeks.length}, minmax(0, 1fr))` }}
             >
                 <span />
-                {weeks.map(w => <span key={`h${w}`} className="pstats-heat-col">{w}</span>)}
+                {weeks.map(w => <span key={`h${w}`} className="text-center text-[11px] tabular-nums text-ink-soft">{w}</span>)}
 
                 {rows.map(row => (
                     <React.Fragment key={row.leagueId}>
-                        <span className="pstats-heat-label" title={row.name}>{row.name}</span>
+                        <span className="truncate text-[11px] font-semibold text-ink" title={row.name}>{row.name}</span>
                         {weeks.map(w => {
                             const cell = row.weeks.find(x => x.week === w);
                             if (!cell || cell.matchesAvailable === 0) {
-                                return <i key={`${row.leagueId}-${w}`} className="na" title={`${row.name} · J${w} — sin partidos`} />;
+                                return <i key={`${row.leagueId}-${w}`} className={cx(CELL, TONE.na)} title={`${row.name} · J${w} — sin partidos`} />;
                             }
                             const value = cell[metric] || 0;
                             return (
                                 <i
                                     key={`${row.leagueId}-${w}`}
-                                    data-v={step(value)}
+                                    className={cx(CELL, TONE[step(value)])}
                                     title={
                                         `${row.name} · J${w} — ${value} ${metricName} ` +
                                         `de ${cell.predictions} predicciones sobre ${cell.matchesAvailable} partidos`
@@ -60,12 +75,12 @@ function Heatmap({ rows, metric = 'exactScores', metricName = 'aciertos' }) {
                 ))}
             </div>
 
-            <div className="pstats-heat-legend">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
                 <span>0</span>
-                <i data-v="0" /><i data-v="1" /><i data-v="2" /><i data-v="3" /><i data-v="4" />
+                {[0, 1, 2, 3, 4].map(v => <Key key={v} v={v} />)}
                 <span>{top}</span>
-                <span className="pstats-heat-sep">
-                    <i className="na" /> sin partidos
+                <span className="ml-3 inline-flex items-center gap-1.5">
+                    <Key v="na" /> sin partidos
                 </span>
             </div>
         </div>

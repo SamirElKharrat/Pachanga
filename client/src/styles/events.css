@@ -1,0 +1,341 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TEMAS DE EVENTO — Worlds, First Stand y MSI
+   ═══════════════════════════════════════════════════════════════════════════
+
+   ThemeContext marca `<html data-event="worlds|first-stand|msi">`; sin evento, el
+   atributo no está. `data-theme` sigue diciendo si es claro u oscuro:
+
+     · Worlds es siempre oscuro y es su propio `data-theme="worlds"`. Sus colores y
+       fuentes están en pegatina.css.
+     · First Stand y MSI tienen versión oscura y clara, según la preferencia de cada
+       uno. Sus colores están aquí; lo que no se repite (gráficas…) sale del tema
+       oscuro o claro de siempre.
+
+   Los bloques valen también para un subárbol con su propio `data-theme` (los avisos a
+   pantalla completa, que van siempre en oscuro).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── First Stand: granate, naranja y oro ───────────────────────────────── */
+[data-event="first-stand"][data-theme="dark"],
+[data-event="first-stand"] [data-theme="dark"] {
+  color-scheme: dark;
+
+  --pg-font-title: 'Anton', 'Impact', sans-serif;
+  --pg-font-body: 'Barlow', system-ui, sans-serif;
+  --pg-title-case: uppercase;
+  --pg-title-track: 0.02em;
+  --pg-title-weight: 400;
+  --pg-pleno: #5fd6a4;
+  --pg-acierto: #e3cd7c;
+  --pg-fallo: #ff6f8b;
+  --pg-live: #5fd6a4;
+  --pg-success: #5fd6a4;
+  --pg-warning: #e3cd7c;
+  --pg-danger: #ff6f8b;
+  --pg-info: #8fb8ff;
+  --pg-rank-1: #e3cd7c;
+  --pg-rank-2: #ddd3d7;
+  --pg-rank-3: #c98452;
+  --pg-on-rank: #1c0410;
+  --pg-canvas: #17030f;
+  --pg-card: #260a1c;
+  --pg-raised: #38142b;
+  --pg-field: #120209;
+  --pg-line: #5a2a4b;
+  --pg-edge: #ebe7e8;
+  --pg-ink: #f7eff2;
+  --pg-ink-soft: #cbb0bf;
+  --pg-scrim: #0a0106c7;
+  --pg-primary: #fe5502;
+  --pg-primary-ink: #ff9460;
+  --pg-on-primary: #1c0410;
+  --pg-accent: #e3cd7c;
+  --pg-on-accent: #1c0410;
+  --pg-shadow: #5a2a4b;
+  --pg-shadow-b: #fe5502;
+  --pg-key: #4a1c3b;
+  --pg-key-edge: #0b0107;
+  --pg-primary-edge: #9c3300;
+  --pg-accent-edge: #917a30;
+  --pg-pendiente: #b39aa8;
+  --pg-sider: #100109;
+  --pg-sider-ink: #f7eff2;
+  --pg-sider-muted: #cbb0bf;
+  --pg-sider-line: #43182f;
+  --pg-tag: #e3cd7c;
+  --pg-tag-ink: #1c0410;
+  --pg-pattern: repeating-linear-gradient(116deg, #fe550209 0 26px, transparent 26px 78px);
+  --pg-rar-comun: #cbb0bf;
+  --pg-rar-leg: #e3cd7c;
+}
+
+/* Claro: hueso, con el menú granate */
+[data-event="first-stand"][data-theme="light"],
+[data-event="first-stand"] [data-theme="light"] {
+  color-scheme: light;
+
+  --pg-font-title: 'Anton', 'Impact', sans-serif;
+  --pg-font-body: 'Barlow', system-ui, sans-serif;
+  --pg-title-case: uppercase;
+  --pg-title-track: 0.02em;
+  --pg-title-weight: 400;
+  --pg-canvas: #ebe7e8;
+  --pg-card: #fbf9f9;
+  --pg-raised: #e6dee1;
+  --pg-field: #ffffff;
+  --pg-line: #cdbfc5;
+  --pg-edge: #3d0528;
+  --pg-ink: #3d0528;
+  --pg-ink-soft: #74505f;
+  --pg-scrim: #3d0528a6;
+  --pg-primary: #fe5502;
+  --pg-primary-ink: #b53a00;
+  --pg-on-primary: #1c0410;
+  --pg-accent: #e3cd7c;
+  --pg-on-accent: #3d0528;
+  --pg-shadow: #c3b4ba;
+  --pg-shadow-b: #fe5502;
+  --pg-key: #e6dee1;
+  --pg-key-edge: #b39fa7;
+  --pg-primary-edge: #9c3300;
+  --pg-accent-edge: #917a30;
+  --pg-pleno: #0a5f3e;
+  --pg-acierto: #6e5000;
+  --pg-fallo: #9f1430;
+  --pg-live: #0a5f3e;
+  --pg-success: #0a5f3e;
+  --pg-warning: #6e5000;
+  --pg-danger: #9f1430;
+  --pg-info: #2b5fc2;
+  --pg-pendiente: #74505f;
+  --pg-rank-1: #e3cd7c;
+  --pg-rank-2: #cbbfc4;
+  --pg-rank-3: #d99a6c;
+  --pg-on-rank: #3d0528;
+  --pg-rar-poco: #0a5f3c;
+  --pg-rar-raro: #1b5596;
+  --pg-rar-epico: #6a34bb;
+  --pg-sider: #3d0528;
+  --pg-sider-ink: #f7eef2;
+  --pg-sider-muted: #dcc3cf;
+  --pg-sider-line: #64284b;
+  --pg-tag: #e3cd7c;
+  --pg-tag-ink: #3d0528;
+  --pg-pattern: repeating-linear-gradient(116deg, #3d052808 0 26px, transparent 26px 78px);
+  --pg-rar-comun: #74505f;
+  --pg-rar-leg: #6e4e00;
+}
+
+/* ── MSI: negro, amarillo y papel ──────────────────────────────────────── */
+[data-event="msi"][data-theme="dark"],
+[data-event="msi"] [data-theme="dark"] {
+  color-scheme: dark;
+
+  --pg-font-title: 'Archivo', 'Arial Black', sans-serif;
+  --pg-font-body: 'Barlow', system-ui, sans-serif;
+  --pg-title-case: uppercase;
+  --pg-title-track: -0.01em;
+  --pg-title-weight: 900;
+  --pg-pleno: #f4fa5c;
+  --pg-acierto: #14d6e8;
+  --pg-fallo: #ff6b5e;
+  --pg-live: #14d6e8;
+  --pg-success: #14d6e8;
+  --pg-warning: #f4fa5c;
+  --pg-danger: #ff6b5e;
+  --pg-info: #14d6e8;
+  --pg-rank-1: #f4fa5c;
+  --pg-rank-2: #d2d2d2;
+  --pg-rank-3: #d08a5a;
+  --pg-on-rank: #121212;
+  --pg-canvas: #111111;
+  --pg-card: #1c1c1c;
+  --pg-raised: #2b2b2b;
+  --pg-field: #0c0c0c;
+  --pg-line: #4a4a4a;
+  --pg-edge: #dcdcda;
+  --pg-ink: #f2f2f0;
+  --pg-ink-soft: #b5b5b3;
+  --pg-scrim: #000000c2;
+  --pg-shadow: #4a4a4a;
+  --pg-key: #383838;
+  --pg-key-edge: #050505;
+  --pg-pendiente: #a3a3a1;
+  --pg-sider: #0b0b0b;
+  --pg-sider-ink: #f2f2f0;
+  --pg-sider-muted: #b5b5b3;
+  --pg-sider-line: #303030;
+  --pg-pattern: radial-gradient(#ffffff0d 1.1px, transparent 1.6px) 0 0 / 7px 7px;
+  --pg-primary: #f4fa5c;
+  --pg-primary-ink: #f4fa5c;
+  --pg-on-primary: #121212;
+  --pg-accent: #dcdcda;
+  --pg-on-accent: #121212;
+  --pg-shadow-b: #f04e36;
+  --pg-primary-edge: #98a01f;
+  --pg-accent-edge: #858583;
+  --pg-tag: #f4fa5c;
+  --pg-tag-ink: #121212;
+  --pg-rar-comun: #b5b5b3;
+  --pg-rar-leg: #f4fa5c;
+}
+
+/* Claro: papel, con el menú negro */
+[data-event="msi"][data-theme="light"],
+[data-event="msi"] [data-theme="light"] {
+  color-scheme: light;
+
+  --pg-font-title: 'Archivo', 'Arial Black', sans-serif;
+  --pg-font-body: 'Barlow', system-ui, sans-serif;
+  --pg-title-case: uppercase;
+  --pg-title-track: -0.01em;
+  --pg-title-weight: 900;
+  --pg-canvas: #dcdcda;
+  --pg-card: #f3f3f1;
+  --pg-raised: #e0e0de;
+  --pg-field: #ffffff;
+  --pg-line: #bcbcb9;
+  --pg-edge: #141414;
+  --pg-ink: #141414;
+  --pg-ink-soft: #565654;
+  --pg-scrim: #000000a6;
+  --pg-primary: #f04e36;
+  --pg-primary-ink: #b32b17;
+  --pg-on-primary: #140705;
+  --pg-accent: #f4fa5c;
+  --pg-on-accent: #141414;
+  --pg-shadow: #adadaa;
+  --pg-shadow-b: #f04e36;
+  --pg-key: #e0e0de;
+  --pg-key-edge: #a3a3a0;
+  --pg-primary-edge: #8f2213;
+  --pg-accent-edge: #98a01f;
+  --pg-pleno: #095953;
+  --pg-acierto: #664c00;
+  --pg-fallo: #931e15;
+  --pg-live: #095953;
+  --pg-success: #095953;
+  --pg-warning: #664c00;
+  --pg-danger: #931e15;
+  --pg-info: #1d5fb0;
+  --pg-pendiente: #565654;
+  --pg-rank-1: #f4fa5c;
+  --pg-rank-2: #c9c9c6;
+  --pg-rank-3: #d99a6c;
+  --pg-on-rank: #141414;
+  --pg-rar-poco: #085751;
+  --pg-rar-raro: #1b5596;
+  --pg-rar-epico: #6a34bb;
+  --pg-sider: #141414;
+  --pg-sider-ink: #f2f2f0;
+  --pg-sider-muted: #b9b9b6;
+  --pg-sider-line: #3a3a3a;
+  --pg-tag: #f4fa5c;
+  --pg-tag-ink: #141414;
+  --pg-pattern: radial-gradient(#1414141a 1.1px, transparent 1.6px) 0 0 / 7px 7px;
+  --pg-rar-comun: #565654;
+  --pg-rar-leg: #6e4e00;
+}
+
+/* En claro, el menú sigue siendo oscuro: dentro, las superficies también. */
+[data-event="first-stand"][data-theme="light"] .bg-sider {
+  --pg-canvas: #2a0319;
+  --pg-card: #4a0c33;
+  --pg-raised: #5d1843;
+  --pg-ink: #f7eef2;
+  --pg-ink-soft: #dcc3cf;
+  --pg-line: #64284b;
+  --pg-edge: #ebe7e8;
+  --pg-rar-leg: #e3cd7c;
+}
+[data-event="msi"][data-theme="light"] .bg-sider {
+  --pg-canvas: #0b0b0b;
+  --pg-card: #242424;
+  --pg-raised: #303030;
+  --pg-ink: #f2f2f0;
+  --pg-ink-soft: #b9b9b6;
+  --pg-line: #3a3a3a;
+  --pg-edge: #dcdcda;
+  --pg-rar-leg: #f4fa5c;
+}
+
+/* Los titulares: Anton en cursiva, Archivo ensanchada */
+[data-event="first-stand"] :is(.pg-title, .font-title) { font-style: italic; }
+[data-event="msi"] :is(.pg-title, .font-title) { font-stretch: 118%; }
+
+/* El primer puesto del MSI es lima, pero la pachanguita y el marco «Oro» siguen siendo de oro. */
+[data-event="msi"] :is(.coin-icon, .frame_oro) { --pg-rank-1: #ffc83d; }
+/* La cursiva se sale de su caja por la derecha: donde se recorta, hay que dejarle sitio. */
+[data-event="first-stand"] .pg-title.truncate,
+[data-event="first-stand"] .pg-title .cos-name { padding-right: 0.2em; }
+
+/* ── La marca ──────────────────────────────────────────────────────────── */
+
+/* El escudo de cada evento, y la tinta con la que se rellena */
+[data-event="worlds"] {
+  --ev-mark: url('/worlds_crest.webp');
+  --ev-ink: linear-gradient(160deg, #f0e6d2 0%, #c89b3c 42%, #785a28 100%);
+}
+[data-event="first-stand"] {
+  --ev-mark: url('/first_stand_emblem.png');
+  --ev-ink: linear-gradient(160deg, #ffb37f, #fe5502 55%, #c43d00);
+}
+[data-event="msi"] {
+  --ev-mark: url('/msi_wordmark.png');
+  --ev-ink: #f2f2f0;
+}
+/* Sobre papel, el rótulo del MSI va en negro; en el menú, que es negro, en claro. */
+[data-event="msi"][data-theme="light"] { --ev-ink: #141414; }
+[data-event="msi"][data-theme="light"] .bg-sider { --ev-ink: #f2f2f0; }
+
+/* El escudo no se sirve como imagen: se usa de máscara sobre su tinta. Así el mismo
+   archivo vale para el logo de la barra lateral y la marca de agua. Lo usa <BrandMark />. */
+.event-crest {
+  background: var(--ev-ink);
+  -webkit-mask: var(--ev-mark) center / contain no-repeat;
+          mask: var(--ev-mark) center / contain no-repeat;
+}
+
+/* El nombre de la web bajo el escudo. No se retira el logo de La Pachanga: el
+   evento es de Riot, la web es de la casa. */
+.event-wordmark {
+  display: block;
+  margin-top: 10px;
+  text-align: center;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--pg-primary-ink);
+}
+/* En el menú oscuro de las versiones claras, `primary-ink` no se lee. */
+[data-event][data-theme="light"] .bg-sider .event-wordmark { color: var(--pg-sider-muted); }
+
+/* La marca de agua: el escudo, grande y muy tenue, detrás de todo. Va en el <body>
+   y no en cada vista: así no se mueve al hacer scroll y no se repite. Al 4,5 %: más
+   que eso deja de ser fondo y empieza a competir con los datos. */
+html[data-event] body { isolation: isolate; } /* para que el -1 quede encima del fondo del <body> */
+html[data-event] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  /* El contenido no empieza en el borde de la ventana: la barra lateral se lo
+     come. `--shell-offset` lo publica UserMenu (240, 80 plegada, 0 en móvil) y
+     aquí se descuenta, para que el escudo quede centrado con lo que se lee y no
+     con el navegador. En el login no hay barra, y ahí vale 0. */
+  left: var(--shell-offset, 0px);
+  z-index: -1;
+  pointer-events: none;
+  background: var(--pg-primary);
+  -webkit-mask: var(--ev-mark) center 45% / min(64vh, 640px) no-repeat;
+          mask: var(--ev-mark) center 45% / min(64vh, 640px) no-repeat;
+  opacity: 0.045;
+}
+/* El del MSI es un rótulo apaisado: va más ancho y torcido. */
+html[data-event="msi"] body::before {
+  -webkit-mask-size: min(90vw, 1100px);
+          mask-size: min(90vw, 1100px);
+  transform: rotate(-8deg);
+}
+html[data-event][data-theme="light"] body::before { opacity: 0.06; }

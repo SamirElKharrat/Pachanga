@@ -1,11 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Col, Form, Input, InputNumber, Row, Select, Space, Typography } from 'antd';
+import { Button, Card, Field, Input, NumberInput, Select, Text } from '../ui';
 import { API } from '../../services/api';
 import { showAlert } from './AlertInfo';
 import CoinHistory from './CoinHistory';
 import { refreshCoins } from '../../hooks/useCoins';
 
-const { Text } = Typography;
+const NOTE_MAX = 120;
+/** Lo máximo que se puede dar o quitar de una vez. */
+const MAX = 150;
+
+/** Lo que falla en el ajuste, campo a campo. */
+const check = {
+    amount: (v) => {
+        if (v === null || v === undefined) return 'Pon la cantidad';
+        return v === 0 ? 'No puede ser 0' : undefined;
+    },
+    note: (v) => (v.trim() ? undefined : 'Escribe el motivo: lo verá el jugador'),
+};
 
 /**
  * Pachanguitas en el panel de admin: elegir un jugador, ver su saldo y su historial, y
@@ -15,7 +26,9 @@ const { Text } = Typography;
  * servidor lo recorta al techo (al dar) o a 0 (al quitar), y aquí se avisa si lo hizo.
  */
 export default function CoinsAdmin() {
-    const [form] = Form.useForm();
+    const [amount, setAmount] = useState(null);
+    const [note, setNote] = useState('');
+    const [errors, setErrors] = useState({});
     const [users, setUsers] = useState([]);
     const [userId, setUserId] = useState(null);
     const [wallet, setWallet] = useState(null);
@@ -42,7 +55,21 @@ export default function CoinsAdmin() {
 
     useEffect(() => { loadWallet(userId); }, [userId, loadWallet]);
 
-    const submit = async ({ amount, note }) => {
+    const changeAmount = (v) => {
+        setAmount(v);
+        setErrors(prev => ({ ...prev, amount: check.amount(v) }));
+    };
+    const changeNote = (v) => {
+        setNote(v);
+        setErrors(prev => ({ ...prev, note: check.note(v) }));
+    };
+
+    const submit = async (e) => {
+        e.preventDefault();
+        const found = { amount: check.amount(amount), note: check.note(note) };
+        setErrors(found);
+        if (!userId || found.amount || found.note) return;
+
         setSaving(true);
         try {
             const r = await API.post('/coins/grant', { user_id: userId, amount, note });
@@ -51,7 +78,9 @@ export default function CoinsAdmin() {
             } else {
                 showAlert('success', `${r.applied > 0 ? '+' : ''}${r.applied} pachanguitas. Saldo: ${r.balance}`);
             }
-            form.resetFields();
+            setAmount(null);
+            setNote('');
+            setErrors({});
             await loadWallet(userId);
             // Si el ajuste es al propio admin, su menú también tiene que enterarse.
             refreshCoins();
@@ -63,61 +92,57 @@ export default function CoinsAdmin() {
     };
 
     return (
-        <Row gutter={[16, 16]}>
-            <Col xs={24} lg={10}>
-                <Card size="small" title="Ajustar pachanguitas">
-                    <Form form={form} layout="vertical" onFinish={submit} disabled={!userId}>
-                        <Form.Item label="Jugador" required>
-                            <Select
-                                placeholder="Elige un jugador"
-                                showSearch
-                                optionFilterProp="label"
-                                value={userId}
-                                onChange={setUserId}
-                                disabled={false}
-                                options={users.map(u => ({ value: u.id, label: u.username }))}
-                                style={{ width: '100%' }}
-                            />
-                        </Form.Item>
-                        <Form.Item
-                            name="amount"
-                            label="Cantidad"
-                            help="Positiva para dar, negativa para quitar"
-                            rules={[
-                                { required: true, message: 'Pon la cantidad' },
-                                { validator: (_, v) => (v === 0 ? Promise.reject(new Error('No puede ser 0')) : Promise.resolve()) },
-                            ]}
-                        >
-                            <InputNumber precision={0} min={-150} max={150} style={{ width: '100%' }} placeholder="Ej. 10 o -5" />
-                        </Form.Item>
-                        <Form.Item
-                            name="note"
-                            label="Motivo"
-                            rules={[{ required: true, whitespace: true, message: 'Escribe el motivo: lo verá el jugador' }]}
-                        >
-                            <Input maxLength={120} showCount placeholder="Ej. Compensación por el error de la jornada 3" />
-                        </Form.Item>
-                        <Space>
-                            <Button type="primary" htmlType="submit" loading={saving}>Aplicar</Button>
-                            {!userId && <Text type="secondary">Elige antes un jugador</Text>}
-                        </Space>
-                    </Form>
-                </Card>
-            </Col>
-            <Col xs={24} lg={14}>
-                <Card size="small" title={wallet?.user ? `Pachanguitas de ${wallet.user.username}` : 'Historial'}>
-                    {userId ? (
-                        <CoinHistory
-                            balance={wallet?.balance ?? null}
-                            cap={wallet?.cap ?? 150}
-                            movements={wallet?.movements || []}
-                            loading={loading}
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <Card padding="sm" title="Ajustar pachanguitas">
+                <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+                    <Field label="Jugador" required>
+                        <Select
+                            searchable
+                            placeholder="Elige un jugador"
+                            value={userId}
+                            // Al borrar lo escrito llega null: se sigue con el que había.
+                            onChange={id => { if (id !== null) setUserId(id); }}
+                            options={users.map(u => ({ value: u.id, label: u.username }))}
                         />
-                    ) : (
-                        <Text type="secondary">Elige un jugador para ver su saldo y sus movimientos.</Text>
-                    )}
-                </Card>
-            </Col>
-        </Row>
+                    </Field>
+                    <Field label="Cantidad" required help="Positiva para dar, negativa para quitar" error={errors.amount} disabled={!userId}>
+                        <NumberInput
+                            value={amount}
+                            // Los topes van aquí y no en min/max: con ellos, «+» en un campo
+                            // vacío empezaría a contar desde -150.
+                            onChange={v => changeAmount(v === null ? null : Math.max(-MAX, Math.min(MAX, Math.round(v))))}
+                            disabled={!userId}
+                            placeholder="Ej. 10 o -5"
+                        />
+                    </Field>
+                    <Field label="Motivo" required error={errors.note} disabled={!userId}>
+                        <Input
+                            maxLength={NOTE_MAX}
+                            value={note}
+                            invalid={!!errors.note}
+                            onChange={e => changeNote(e.target.value)}
+                            suffix={<span className="text-xs tabular-nums">{note.length} / {NOTE_MAX}</span>}
+                            placeholder="Ej. Compensación por el error de la jornada 3"
+                        />
+                    </Field>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Button variant="primary" type="submit" loading={saving} disabled={!userId}>Aplicar</Button>
+                        {!userId && <Text tone="soft">Elige antes un jugador</Text>}
+                    </div>
+                </form>
+            </Card>
+            <Card padding="sm" title={wallet?.user ? `Pachanguitas de ${wallet.user.username}` : 'Historial'}>
+                {userId ? (
+                    <CoinHistory
+                        balance={wallet?.balance ?? null}
+                        cap={wallet?.cap ?? 150}
+                        movements={wallet?.movements || []}
+                        loading={loading}
+                    />
+                ) : (
+                    <Text tone="soft">Elige un jugador para ver su saldo y sus movimientos.</Text>
+                )}
+            </Card>
+        </div>
     );
 }

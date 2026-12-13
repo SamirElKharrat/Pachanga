@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Empty } from 'antd';
+import { Button, Empty } from '../../ui';
 
 /**
  * Un hueco vacío explicado.
@@ -18,17 +18,14 @@ import { Button, Empty } from 'antd';
 function EmptyState({ title, detail, actionLabel, onAction }) {
     return (
         <Empty
-            className="pstats-nothing"
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
                 <>
-                    <span className="pstats-nothing-title">{title}</span>
-                    {detail && <span className="pstats-nothing-detail">{detail}</span>}
+                    <span className="block font-bold text-ink">{title}</span>
+                    {detail && <span className="mx-auto mt-1.5 block max-w-[46ch] text-[13px] leading-relaxed">{detail}</span>}
                 </>
             }
-        >
-            {actionLabel && onAction && <Button onClick={onAction}>{actionLabel}</Button>}
-        </Empty>
+            action={actionLabel && onAction && <Button onClick={onAction}>{actionLabel}</Button>}
+        />
     );
 }
 

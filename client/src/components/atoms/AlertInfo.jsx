@@ -1,53 +1,33 @@
-import { App } from 'antd';
-import { useEffect } from 'react';
+import { toast } from '../ui';
 
-/**
- * Global reference to the Ant Design message API.
- * Initialized by the AlertProvider component.
- */
-let messageApi = null;
+/** Los tipos de siempre a los del kit. */
+const TONE = { success: 'success', error: 'error', info: 'info', warning: 'warning' };
 
 /**
  * Utility function to show global alerts.
- * 
+ *
+ * Ahora es un aviso del kit (`toast` de components/ui): se puede llamar desde
+ * cualquier sitio, también fuera de React (hooks, utils).
+ *
  * @param {'success'|'error'|'info'|'warning'} type - The type of alert to show.
  * @param {string} content - The message content.
  * @example
  * showAlert('success', 'Operation completed!');
  */
 export const showAlert = (type, content) => {
-    if (messageApi) {
-        messageApi[type]({
-            content,
-            style: {
-                marginTop: '50px',
-                zIndex: 10000
-            }
-        });
-    } else {
-        console.warn('messageApi no está inicializado. Asegúrate de que AlertProvider envuelva tu aplicación.');
-    }
+    const fn = toast[TONE[type]] || toast.info;
+    fn(content);
 };
 
 /**
- * Provider component that captures the Ant Design message API for global use.
- * This should wrap the main App component.
- * 
+ * Antes capturaba la API de mensajes. El kit ya no la necesita
+ * (ToastProvider está montado en main.jsx), así que solo deja pasar a sus hijos.
+ * Se conserva para no tocar a quien lo envuelve.
+ *
  * @param {Object} props - Component props.
  * @param {React.ReactNode} props.children - Child components.
- * @returns {React.ReactElement} The provider component.
+ * @returns {React.ReactNode} Los hijos, tal cual.
  */
-const AlertProvider = ({ children }) => {
-    const { message } = App.useApp();
-
-    useEffect(() => {
-        messageApi = message;
-        return () => {
-            messageApi = null;
-        };
-    }, [message]);
-
-    return children;
-};
+const AlertProvider = ({ children }) => children;
 
 export default AlertProvider;

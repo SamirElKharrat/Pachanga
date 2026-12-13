@@ -1,6 +1,6 @@
 import React from 'react';
-import { Tooltip } from 'antd';
 import useCoins from '../../hooks/useCoins';
+import { Tooltip, cx } from '../ui';
 import './css/coins.css';
 
 /** La moneda dibujada. Decorativa: el número va siempre al lado. */
@@ -9,29 +9,40 @@ export const CoinIcon = ({ size = 16 }) => (
 );
 
 /**
- * El saldo de pachanguitas, en una píldora. Pinchando, lleva al historial del perfil.
+ * El saldo de pachanguitas, en una pegatina amarilla. Pinchando, lleva al
+ * historial del perfil.
  *
  * @param {Object} props
  * @param {boolean} [props.compact] - Solo el número (menú plegado, cabecera del móvil).
  * @param {Function} [props.onClick]
+ * @param {string} [props.className]
  */
-export default function CoinBalance({ compact = false, onClick }) {
+export default function CoinBalance({ compact = false, onClick, className }) {
     const { status, balance, cap } = useCoins();
     if (status === 'error' || (status !== 'ready' && balance === null)) return null;
 
     const full = balance >= cap;
-    const label = `${balance} ${balance === 1 ? 'pachanguita' : 'pachanguitas'}${full ? ' (techo lleno)' : ''}`;
+    const unit = balance === 1 ? 'pachanguita' : 'pachanguitas';
+    const label = `${balance} ${unit}${full ? ' (techo lleno)' : ''}`;
+    const tip = compact ? label : (full ? `Has llegado al máximo de ${cap}: lo que ganes no se suma hasta que gastes` : `Máximo ${cap}`);
+
     return (
-        <Tooltip title={compact ? label : (full ? `Has llegado al máximo de ${cap}: lo que ganes no se suma hasta que gastes` : `Máximo ${cap}`)}>
+        <Tooltip title={tip} placement={compact ? 'bottom' : 'right'}>
             <button
                 type="button"
-                className={`coin-balance${compact ? ' compact' : ''}${full ? ' full' : ''}`}
                 onClick={onClick}
                 aria-label={`${label}. Ver historial`}
+                className={cx(
+                    'pg-focus inline-flex min-h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-edge bg-tag font-semibold text-tag-ink transition-[filter] hover:brightness-105',
+                    compact ? 'px-2 text-xs' : 'px-3 text-xs',
+                    full && 'shadow-hard-sm-alt',
+                    className,
+                )}
             >
                 <CoinIcon size={compact ? 14 : 16} />
-                <span className="coin-balance-num">{balance}</span>
-                {!compact && <span className="coin-balance-unit">{balance === 1 ? 'pachanguita' : 'pachanguitas'}</span>}
+                <span className="font-extrabold tabular-nums">{balance}</span>
+                {!compact && <span>{unit}</span>}
+                {!compact && <span className="ml-auto pl-1 tabular-nums opacity-70">/ {cap}</span>}
             </button>
         </Tooltip>
     );

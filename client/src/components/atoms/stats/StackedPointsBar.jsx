@@ -1,4 +1,5 @@
 import React from 'react';
+import { ROW_LABEL } from './parts';
 
 /**
  * Una barra apilada con el origen de los puntos de alguien.
@@ -20,18 +21,19 @@ function StackedPointsBar({ label, parts, total }) {
     if (sum <= 0) return null;
 
     return (
-        <div className="pstats-stackrow">
-            <div className="pstats-bullet-label">{label}</div>
-            <div className="pstats-stack">
+        <div className="grid grid-cols-[128px_1fr_52px] items-center gap-3 border-0 border-solid border-line py-1.5 [&+&]:border-t max-[900px]:grid-cols-[96px_1fr_46px]">
+            <div className={ROW_LABEL}>{label}</div>
+            <div className="flex h-5.5 gap-0.5 overflow-hidden rounded-[6px]">
                 {parts.filter(p => p.value > 0).map(p => (
                     <i
                         key={p.key}
-                        style={{ width: `${(p.value / sum) * 100}%`, background: p.color }}
+                        className="block h-full w-(--w) min-w-0.5 shrink bg-(--c)"
+                        style={{ '--w': `${(p.value / sum) * 100}%`, '--c': p.color }}
                         title={`${p.name}: ${p.value} pts`}
                     />
                 ))}
             </div>
-            <div className="pstats-bullet-value">{total}</div>
+            <div className="text-right text-[13px] font-extrabold tabular-nums text-ink">{total}</div>
         </div>
     );
 }

@@ -1,9 +1,9 @@
 import React from 'react';
-import { Modal } from 'antd';
+import { Button, Modal } from '../ui';
 
 /**
  * A reusable modal component for displaying information or prompts.
- * 
+ *
  * @param {Object} props - Component props.
  * @param {string} props.title - The modal title.
  * @param {React.ReactNode} props.description - The modal content.
@@ -16,23 +16,22 @@ import { Modal } from 'antd';
  *   girando y no se puede volver a pulsar. Lo necesita todo OK que haga una petición.
  * @returns {React.ReactElement} The rendered Modal component.
  */
-const ModalInfo = ({ title, description, open, onSuccess, onClose, okText, cancelText, confirmLoading = false }) => {
+const ModalInfo = ({ title, description, open, onSuccess, onClose, okText = 'Aceptar', cancelText = 'Cancelar', confirmLoading = false }) => {
     return (
         <Modal
             title={title}
             open={open}
-            onOk={() => onSuccess(true)}
-            onCancel={onClose}
-            okText={okText}
-            cancelText={cancelText}
-            confirmLoading={confirmLoading}
-            centered
-            destroyOnClose
+            onClose={onClose}
             width={800}
+            footer={(
+                <>
+                    <Button variant="secondary" onClick={onClose}>{cancelText}</Button>
+                    <Button variant="primary" loading={confirmLoading} onClick={() => onSuccess(true)}>{okText}</Button>
+                </>
+            )}
         >
-            <div className="py-3">
-                {description}
-            </div>
+            {/* Solo con el modal abierto, como hacía `destroyOnClose`. */}
+            {open && <div className="py-2 text-ink">{description}</div>}
         </Modal>
     );
 };

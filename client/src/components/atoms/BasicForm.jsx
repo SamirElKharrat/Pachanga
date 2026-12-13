@@ -1,14 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Form, Input, Button, Select, Upload, DatePicker, Switch, Space, Typography, Divider, Radio } from 'antd';
-import { PlusOutlined, SaveOutlined, CloseOutlined } from '@ant-design/icons';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Eye, EyeOff, Plus, Save, X } from 'lucide-react';
 import dayjs from 'dayjs';
-import { Card } from 'antd';
+import { Button, DateInput, Divider, Field, Input, Segmented, Select, Switch, TextArea } from '../ui';
+import ImagePicker from './admin/ImagePicker';
+import TagsInput from './admin/TagsInput';
 import { showAlert } from './AlertInfo';
 import { API } from '../../services/api';
 import { fetchLeagueRounds, defaultRound } from '../../utils/rounds';
-
-const { Text } = Typography;
-const { TextArea } = Input;
 
 // Static options for selects
 const FORMAT_OPTIONS  = [{ value: 'BO1', label: 'BO1' }, { value: 'BO3', label: 'BO3' }, { value: 'BO5', label: 'BO5' }];
@@ -30,7 +28,7 @@ const THEME_OPTIONS   = [{ value: 'default', label: 'Normal' }, { value: 'worlds
 const ANSWER_TYPE_OPTIONS = [{ value: 'choice', label: 'Opciones' }, { value: 'text', label: 'Texto libre' }];
 
 /** Si el formulario está describiendo una pregunta de texto. */
-const isTextQuestion = (getFieldValue) => getFieldValue('answer_type') === 'text';
+const isTextQuestion = (values) => values.answer_type === 'text';
 
 // Las fases de una jornada. Las mismas, y en el mismo orden, que STAGES en
 // server/utils/rounds.js.
@@ -72,23 +70,106 @@ const parseFriendlyDate = (dateStr) => {
     return dateStr;
 };
 
+/** Formato de la API para las fechas con hora local (sin zona). */
+const LOCAL_DATE_FIELDS = ['date', 'start_date', 'end_date'];
+/** Formato de <input type="datetime-local">. */
+const INPUT_DATE = 'YYYY-MM-DDTHH:mm';
+
+/** Vacío para un campo obligatorio: sin valor, texto vacío o lista vacía (false y 0 valen). */
+const isEmpty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+const labelOf = (name) => name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+
+/**
+ * Las opciones, con el valor actual delante si no está entre ellas. Al editar, un usuario
+ * trae el NOMBRE de su rol y no su id, y un ganador llega antes que sus equipos: sin esto
+ * el desplegable parecería vacío.
+ */
+const withCurrent = (options, value) => (isEmpty(value) || options.some(o => o.value === value)
+    ? options
+    : [{ value, label: String(value) }, ...options]);
+
+/** Contraseña con el botón de verla. */
+const PasswordInput = (props) => {
+    const [shown, setShown] = useState(false);
+    const Icon = shown ? EyeOff : Eye;
+    return (
+        <Input
+            type={shown ? 'text' : 'password'}
+            autoComplete="new-password"
+            suffix={(
+                <button
+                    type="button"
+                    aria-label={shown ? 'Ocultar contraseña' : 'Ver contraseña'}
+                    onClick={() => setShown(v => !v)}
+                    className="pg-focus grid size-8 place-items-center rounded-[8px] border-0 bg-transparent p-0 text-ink-soft hover:text-ink pointer-coarse:size-11"
+                >
+                    <Icon size={16} aria-hidden="true" />
+                </button>
+            )}
+            {...props}
+        />
+    );
+};
+
+/** Un Select que se puede dejar en blanco. Al vaciarlo entrega undefined. */
+const ClearableSelect = ({ clearable, label, value, onChange, ...rest }) => (
+    <div className="flex items-center gap-1.5">
+        <Select value={value} onChange={onChange} className="min-w-0 flex-1" {...rest} />
+        {clearable && !isEmpty(value) && (
+            <Button variant="ghost" icon={<X size={16} />} aria-label={`Vaciar ${label}`} onClick={() => onChange(undefined)} />
+        )}
+    </div>
+);
+
 /**
  * A dynamic form for admin CRUD operations.
- */
-/**
+ *
  * @param {Object} props
  * @param {Array<string>} [props.optional] - Campos que pueden ir vacíos al crear. El
  *   resto es obligatorio, como siempre.
  */
 const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCount, selectData, onCollect, optional = [] }) => {
-    const [form]           = Form.useForm();
-    const [fileList, setFileList]           = useState([]);
+    // Al crear, una pregunta es de opciones mientras no se diga otra cosa.
+    const [values, setValues]               = useState(() => (
+        !record && fields.includes('answer_type') ? { [names[fields.indexOf('answer_type')]]: 'choice' } : {}
+    ));
+    const [errors, setErrors]               = useState({});
+    // Lo último escrito, para leerlo después de una espera (handleSelect) o justo tras
+    // salir de un campo, sin depender de que React haya vuelto a pintar.
+    const valuesRef                         = useRef(values);
     const [relationData, setRelationData]   = useState([]);
     const [loading, setLoading]             = useState(false);
     const [selectedFormat, setSelectedFormat] = useState(null); // for result_select
     // Las jornadas de la liga elegida, para el campo `round_select`.
     const [rounds, setRounds]               = useState([]);
     const hasRoundField = fields.includes('round_select');
+
+    /** Cambia campos desde el código: se guarda el valor y se olvida su error. */
+    const patch = useCallback((changes) => {
+        valuesRef.current = { ...valuesRef.current, ...changes };
+        setValues(valuesRef.current);
+        setErrors(prev => Object.fromEntries(Object.entries(prev).filter(([k]) => !(k in changes))));
+    }, []);
+
+    /** El error de un campo con ese valor, o undefined. Solo hay obligatorios al crear. */
+    const errorOf = (field, name, value) => {
+        // La respuesta correcta nunca es obligatoria: se marca días después.
+        if (record || optional.includes(name) || field === 'option_select') return undefined;
+        return isEmpty(value) ? `${labelOf(name)} es obligatorio` : undefined;
+    };
+
+    /** Cambia un campo a mano: además, se comprueba en el momento. */
+    const change = (field, name, value) => {
+        patch({ [name]: value });
+        const error = errorOf(field, name, value);
+        if (error) setErrors(prev => ({ ...prev, [name]: error }));
+    };
+
+    /** Una pregunta de texto no tiene opciones ni «la correcta»: esos campos desaparecen. */
+    const isShown = (field, current) => !(
+        (field === 'taglist' || field === 'option_select') && isTextQuestion(current)
+    );
 
     // ── Handle dynamic dependent selects ─────────────────────────────────────
     const handleSelect = useCallback(async (option) => {
@@ -99,10 +180,10 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
             if (option.name === 'leagues' && hasRoundField) {
                 const list = await fetchLeagueRounds(option.value);
                 setRounds(list);
-                const elegida = form.getFieldValue('round_id');
+                const elegida = valuesRef.current.round_id;
                 if (!record && !list.some(r => r.roundId === elegida)) {
                     const actual = defaultRound(list);
-                    form.setFieldValue('round_id', actual ? actual.roundId : undefined);
+                    patch({ round_id: actual ? actual.roundId : undefined });
                 }
             }
 
@@ -114,55 +195,61 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
                 const fmt = matchRes[0]?.format || matchRes?.format || 'BO1';
                 setSelectedFormat(fmt);
                 // Clear result field when match changes
-                form.setFieldValue('result', undefined);
+                patch({ result: undefined });
             }
         } catch {
             showAlert('error', 'Error al cargar datos relacionados');
         }
-    }, [form, hasRoundField, record]);
+    }, [patch, hasRoundField, record]);
 
     // ── Pre-fill form when editing / default values ────────────────────────────
     useEffect(() => {
         if (record) {
-            const formattedRecord = { ...record[0] };
-            Object.keys(formattedRecord).forEach(key => {
-                if (key.endsWith('_date') || key.includes('date')) {
-                    const parsed = parseFriendlyDate(formattedRecord[key]);
-                    formattedRecord[key] = parsed ? dayjs(parsed) : null;
+            const source = record[0];
+            const initial = {};
+            names.forEach((name, i) => {
+                if (!(name in source)) return;
+                let value = source[name];
+                if (name.includes('date')) {
+                    const parsed = parseFriendlyDate(value);
+                    value = parsed ? dayjs(parsed).format(INPUT_DATE) : null;
+                } else if (fields[i] === 'file' && typeof value === 'string' && value) {
+                    // La imagen que ya hay, con la misma forma que una recién elegida.
+                    value = [{ uid: '-1', name: value.substring(value.lastIndexOf('/') + 1) || 'logo', url: value }];
                 }
-
-                // Format string URLs for file uploads (e.g. logo_url) into the array format required by AntD Upload
-                const fieldIndex = names.indexOf(key);
-                if (fieldIndex !== -1 && fields[fieldIndex] === 'file' && typeof formattedRecord[key] === 'string' && formattedRecord[key]) {
-                    const url = formattedRecord[key];
-                    formattedRecord[key] = [{
-                        uid: '-1',
-                        name: url.substring(url.lastIndexOf('/') + 1) || 'logo',
-                        status: 'done',
-                        url: url
-                    }];
-                }
+                initial[name] = value;
             });
-            form.setFieldsValue(formattedRecord);
-            if ((table === 'matches' || hasRoundField) && formattedRecord.league_id) {
-                handleSelect({ value: formattedRecord.league_id, name: 'leagues' });
+            patch(initial);
+            if ((table === 'matches' || hasRoundField) && source.league_id) {
+                handleSelect({ value: source.league_id, name: 'leagues' });
             }
         } else {
             if ((table === 'matches' || hasRoundField) && selectData?.length > 0) {
                 const leagueData = selectData.find(d => d.name === 'leagues');
                 if (leagueData && leagueData.data?.length > 0) {
                     const newestLeagueId = leagueData.data[0].value;
-                    form.setFieldValue('leagues', newestLeagueId);
+                    patch({ leagues: newestLeagueId });
                     handleSelect({ value: newestLeagueId, name: 'leagues' });
                 }
             }
         }
-    }, [record, form, names, fields, selectData, table, handleSelect, hasRoundField]);
-
-    const normFile = (e) => (Array.isArray(e) ? e : e?.fileList);
+    }, [record, patch, names, fields, selectData, table, handleSelect, hasRoundField]);
 
     // ── Submit ────────────────────────────────────────────────────────────────
-    const onFinish = async (values) => {
+    const onFinish = async (e) => {
+        e.preventDefault();
+
+        const current = valuesRef.current;
+        const shown = fields.map((field, i) => ({ field, name: names[i] })).filter(f => isShown(f.field, current));
+        const found = Object.fromEntries(shown
+            .map(({ field, name }) => [name, errorOf(field, name, current[name])])
+            .filter(([, error]) => error));
+        setErrors(found);
+        if (Object.keys(found).length > 0) return;
+
+        // Solo viaja lo que se ve en el formulario.
+        const values = Object.fromEntries(shown.map(({ name }) => [name, current[name]]));
+
         setLoading(true);
         try {
             const endpoint = record
@@ -182,9 +269,15 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
             }
 
             // Date formatting
-            if (values.date)       values.date       = dayjs(values.date).format('YYYY-MM-DDTHH:mm:ss');
-            if (values.start_date) values.start_date = dayjs(values.start_date).format('YYYY-MM-DDTHH:mm:ss');
-            if (values.end_date)   values.end_date   = dayjs(values.end_date).format('YYYY-MM-DDTHH:mm:ss');
+            // Las de partidos y ligas van en hora local, sin zona; cualquier otra
+            // (release_date, en las novedades) viaja en UTC.
+            fields.forEach((f, i) => {
+                const name = names[i];
+                if (f !== 'date' || !values[name]) return;
+                values[name] = LOCAL_DATE_FIELDS.includes(name)
+                    ? dayjs(values[name]).format('YYYY-MM-DDTHH:mm:ss')
+                    : dayjs(values[name]).toISOString();
+            });
 
             // leagues → league_id
             if (values.leagues) { values.league_id = values.leagues; delete values.leagues; }
@@ -195,7 +288,7 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
             // Un `option_select` que se vacía a propósito tiene que llegar como null
             // y no perderse en el filtro de undefined de abajo: vaciar la respuesta
             // correcta de una pregunta es lo que la descorrige y devuelve sus puntos.
-            // Antd deja en undefined lo que se borra, y undefined ahí significaría
+            // Al borrarlo se queda en undefined, y undefined ahí significaría
             // «no lo toques».
             fields.forEach((f, i) => {
                 if (f === 'option_select' && values[names[i]] === undefined) {
@@ -220,7 +313,7 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
                 // registros, y dejarlo puesto haría que el siguiente subiera otra vez
                 // la misma imagen y acabara con una copia suya. El resto se queda.
                 fields.forEach((f, i) => {
-                    if (f === 'file') form.setFieldValue(names[i], undefined);
+                    if (f === 'file') patch({ [names[i]]: undefined });
                 });
 
                 showAlert('success', 'Añadido a la lista');
@@ -251,72 +344,85 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
     // ── Dynamic field renderer ────────────────────────────────────────────────
     const renderFormItem = (field, index) => {
         const name  = names[index];
-        const label = name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        if (!isShown(field, values)) return null;
+
+        const label = labelOf(name);
+        const value = values[name];
+        const error = errors[name];
+        const set = (v) => change(field, name, v);
+        // Al borrar lo escrito en un buscador, el kit avisa con null: aquí no se puede
+        // dejar vacío, así que se ignora y vuelve el valor que había.
+        const pick = (v) => { if (v !== null && v !== undefined) set(v); };
         // OJO: `key` NO va aquí. React lo trata aparte del resto de props y avisa por
         // consola en cuanto se le cuela dentro de un spread; cada `return` lo pone
         // explícito.
-        const commonProps = {
-            name, label,
-            rules: !record && !optional.includes(name) ? [{ required: true, message: `${label} es obligatorio` }] : [],
+        const fieldProps = {
+            label,
+            error,
+            required: !record && !optional.includes(name),
+            className: 'max-w-[400px]',
         };
 
         switch (field) {
             case 'text':
+            case 'number':
+                // El número viaja como texto, tal cual se escribe.
                 return (
-                    <Form.Item key={name} {...commonProps}>
-                        <Input placeholder={`Ingresar ${label.toLowerCase()}`} style={{ maxWidth: 400 }} />
-                    </Form.Item>
+                    <Field key={name} {...fieldProps}>
+                        <Input
+                            type={field}
+                            invalid={!!error}
+                            value={value ?? ''}
+                            onChange={e => set(e.target.value)}
+                            placeholder={`Ingresar ${label.toLowerCase()}`}
+                        />
+                    </Field>
                 );
 
             case 'password':
                 return (
-                    <Form.Item key={name} {...commonProps}>
-                        <Input.Password placeholder="Ingresar nueva contraseña" style={{ maxWidth: 400 }} />
-                    </Form.Item>
+                    <Field key={name} {...fieldProps}>
+                        <PasswordInput invalid={!!error} value={value ?? ''} onChange={e => set(e.target.value)} placeholder="Ingresar nueva contraseña" />
+                    </Field>
                 );
 
             case 'boolean':
                 return (
-                    <Form.Item key={name} {...commonProps} valuePropName="checked">
-                        <Switch checkedChildren="ON" unCheckedChildren="OFF" />
-                    </Form.Item>
-                );
-
-            case 'number':
-                return (
-                    <Form.Item key={name} {...commonProps}>
-                        <Input type="number" placeholder={`Ingresar ${label.toLowerCase()}`} style={{ maxWidth: 400 }} />
-                    </Form.Item>
+                    <Field key={name} {...fieldProps}>
+                        <Switch checked={!!value} onChange={set} />
+                    </Field>
                 );
 
             case 'date':
                 return (
-                    <Form.Item key={name} {...commonProps}>
-                        <DatePicker showTime format="DD-MM-YYYY HH:mm" style={{ width: '100%', maxWidth: 400 }} />
-                    </Form.Item>
+                    <Field key={name} {...fieldProps}>
+                        <DateInput
+                            type="datetime-local"
+                            max="9999-12-31T23:59"
+                            invalid={!!error}
+                            aria-invalid={!!error || undefined}
+                            value={value || ''}
+                            onChange={v => set(v || null)}
+                        />
+                    </Field>
                 );
 
             case 'textarea':
                 return (
-                    <Form.Item key={name} {...commonProps}>
-                        <TextArea rows={4} placeholder={`Ingresar ${label.toLowerCase()}`} style={{ maxWidth: 400 }} />
-                    </Form.Item>
+                    <Field key={name} {...fieldProps}>
+                        <TextArea rows={4} invalid={!!error} value={value ?? ''} onChange={e => set(e.target.value)} placeholder={`Ingresar ${label.toLowerCase()}`} />
+                    </Field>
                 );
 
             case 'file':
                 return (
-                    <Form.Item key={name} {...commonProps} valuePropName="fileList" getValueFromEvent={normFile}>
-                        <Upload listType="picture-card" maxCount={1} beforeUpload={() => false} accept="image/*">
-                            <Form.Item noStyle shouldUpdate={(prevValues, currentValues) => prevValues[name] !== currentValues[name]}>
-                                {({ getFieldValue }) => {
-                                    const list = getFieldValue(name) || [];
-                                    return list.length < 1 ? (
-                                        <div><PlusOutlined /><div style={{ marginTop: 8 }}>Subir</div></div>
-                                    ) : null;
-                                }}
-                            </Form.Item>
-                        </Upload>
-                    </Form.Item>
+                    <Field key={name} {...fieldProps}>
+                        <ImagePicker
+                            label={label}
+                            file={value?.[0]}
+                            onPick={f => set(f ? [{ uid: f.name, name: f.name, originFileObj: f }] : [])}
+                        />
+                    </Field>
                 );
 
             case 'select': {
@@ -335,112 +441,95 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
                 }
 
                 return (
-                    <Form.Item key={name} {...commonProps}>
+                    <Field key={name} {...fieldProps}>
                         <Select
+                            searchable
+                            aria-invalid={!!error || undefined}
+                            className={error && 'border-danger'}
                             placeholder={`Seleccionar ${label.toLowerCase()}`}
-                            onSelect={DEPENDENT_SELECTS.includes(name) ? (val) => handleSelect({ value: val, name }) : undefined}
-                            options={options}
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: '100%', maxWidth: 400 }}
+                            value={value}
+                            onChange={(v) => {
+                                if (v === null || v === undefined) return;
+                                set(v);
+                                if (DEPENDENT_SELECTS.includes(name)) handleSelect({ value: v, name });
+                            }}
+                            options={withCurrent(options, value)}
                         />
-                    </Form.Item>
+                    </Field>
                 );
             }
 
-            case 'multiselect':
+            case 'multiselect': {
+                const options = name === 'teams' && relationData.length > 0
+                    ? relationData.map(t => ({ value: t.id ?? t.value, label: t.name ?? t.label }))
+                    : (selectData.find(d => d.name === name)?.data || []);
+                const chosen = Array.isArray(value) ? value : [];
+                // Con tope (los dos equipos de un partido), al llenarse solo se puede quitar.
+                const full = maxTagCount > 0 && chosen.length >= maxTagCount;
                 return (
-                    <Form.Item key={name} {...commonProps}>
+                    <Field key={name} {...fieldProps}>
                         <Select
-                            mode="multiple"
+                            multiple
+                            aria-invalid={!!error || undefined}
                             placeholder={`Seleccionar ${label.toLowerCase()}`}
-                            maxCount={maxTagCount > 0 ? maxTagCount : undefined}
-                            options={
-                                name === 'teams' && relationData.length > 0
-                                    ? relationData.map(t => ({ value: t.id ?? t.value, label: t.name ?? t.label }))
-                                    : (selectData.find(d => d.name === name)?.data || [])
-                            }
-                            style={{ width: '100%', maxWidth: 400 }}
+                            value={chosen}
+                            onChange={set}
+                            options={[
+                                // Los elegidos que ya no salen (se cambió de liga) siguen a la
+                                // vista para poder quitarlos.
+                                ...chosen.filter(v => !options.some(o => o.value === v)).map(v => ({ value: v, label: String(v) })),
+                                ...options,
+                            ].map(o => ({ ...o, disabled: full && !chosen.includes(o.value) }))}
                         />
-                    </Form.Item>
+                    </Field>
                 );
+            }
 
             // ── Lista de textos libre: las opciones de una pregunta ───────────
-            // `mode="tags"` deja escribir valores que no están en ninguna lista, que
-            // es justo lo que hace falta: las opciones se inventan al escribir la
-            // pregunta. El valor es un array de textos y va tal cual al JSONB.
+            // Las opciones se inventan al escribir la pregunta, así que no salen de
+            // ninguna lista. El valor es un array de textos y va tal cual al JSONB.
             //
-            // Una pregunta de texto no tiene opciones: el campo desaparece.
+            // Una pregunta de texto no tiene opciones: el campo desaparece (isShown).
             case 'taglist':
                 return (
-                    <Form.Item key={name} noStyle shouldUpdate={(prev, cur) => prev.answer_type !== cur.answer_type}>
-                        {({ getFieldValue }) => (isTextQuestion(getFieldValue) ? null : (
-                            <Form.Item {...commonProps} help="Escribe cada opción y pulsa Enter">
-                                <Select
-                                    mode="tags"
-                                    open={false}
-                                    placeholder="Sí, No, G2…"
-                                    tokenSeparators={[',']}
-                                    style={{ width: '100%', maxWidth: 400 }}
-                                />
-                            </Form.Item>
-                        ))}
-                    </Form.Item>
+                    <Field key={name} {...fieldProps} help="Escribe cada opción y pulsa Enter">
+                        <TagsInput value={value} onChange={set} invalid={!!error} placeholder="Sí, No, G2…" />
+                    </Field>
                 );
 
             // ── Cómo se contesta una pregunta ─────────────────────────────────
             // Por defecto, opciones: es lo que eran todas hasta ahora.
             case 'answer_type':
                 return (
-                    <Form.Item
-                        key={name}
-                        {...commonProps}
-                        label="Tipo de respuesta"
-                        initialValue={record ? undefined : 'choice'}
-                        help="Las de texto se corrigen en la pestaña «Corregir respuestas»"
-                    >
-                        <Radio.Group optionType="button" buttonStyle="solid" options={ANSWER_TYPE_OPTIONS} />
-                    </Form.Item>
+                    <Field key={name} {...fieldProps} label="Tipo de respuesta" help="Las de texto se corrigen en la pestaña «Corregir respuestas»">
+                        <Segmented className="self-start" aria-label="Tipo de respuesta" value={value} onChange={set} options={ANSWER_TYPE_OPTIONS} />
+                    </Field>
                 );
 
             // ── Elegir entre las opciones de este mismo formulario ────────────
-            // Mismo patrón que `result_select`, pero sin ir al servidor: las opciones
-            // están en otro campo del formulario, así que basta con volver a pintar
-            // cuando ese campo cambie.
-            //
             // Nunca es obligatorio: la pregunta se crea sin corregir y se corrige
             // días después.
-            case 'option_select':
+            case 'option_select': {
+                const opts = values.options || [];
                 return (
-                    <Form.Item
+                    <Field
                         key={name}
-                        noStyle
-                        shouldUpdate={(prev, cur) => prev.options !== cur.options || prev.answer_type !== cur.answer_type}
+                        {...fieldProps}
+                        required={false}
+                        help={opts.length ? 'Se deja en blanco hasta que acabe la jornada' : 'Escribe antes las opciones'}
                     >
-                        {({ getFieldValue }) => {
-                            // Las de texto no tienen «la opción correcta».
-                            if (isTextQuestion(getFieldValue)) return null;
-                            const opts = getFieldValue('options') || [];
-                            // Sin `key`: esto no sale de una lista, sale del render-prop
-                            // del Form.Item de fuera, que ya la lleva.
-                            return (
-                                <Form.Item
-                                    {...commonProps}
-                                    rules={[]}
-                                    help={opts.length ? 'Se deja en blanco hasta que acabe la jornada' : 'Escribe antes las opciones'}
-                                >
-                                    <Select
-                                        allowClear
-                                        placeholder="Sin corregir"
-                                        disabled={opts.length === 0}
-                                        options={opts.map(o => ({ value: o, label: o }))}
-                                        style={{ width: '100%', maxWidth: 400 }}
-                                    />
-                                </Form.Item>
-                            );
-                        }}
-                    </Form.Item>
+                        <ClearableSelect
+                            clearable
+                            label={label}
+                            placeholder="Sin corregir"
+                            disabled={opts.length === 0}
+                            value={value}
+                            onChange={set}
+                            options={withCurrent(opts.map(o => ({ value: o, label: o })), value)}
+                        />
+                    </Field>
                 );
+            }
 
             // ── La jornada de un partido o de una pregunta ────────────────────
             // Sale de la liga elegida arriba. Va por id de jornada (round_id), no
@@ -448,43 +537,48 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
             // estadísticas.
             case 'round_select':
                 return (
-                    <Form.Item
+                    <Field
                         key={name}
-                        {...commonProps}
+                        {...fieldProps}
                         label="Jornada"
                         help={rounds.length
                             ? 'Por defecto, la jornada actual de la liga'
                             : 'Elige antes la liga. Si aún no tiene jornadas, créalas en la pestaña Jornadas'}
                     >
-                        <Select
+                        <ClearableSelect
+                            clearable={optional.includes(name) && rounds.length > 0}
+                            label="Jornada"
+                            aria-invalid={!!error || undefined}
                             placeholder="Seleccionar jornada"
-                            allowClear={optional.includes(name)}
                             disabled={rounds.length === 0}
-                            options={rounds.map(r => ({
+                            value={value}
+                            onChange={set}
+                            options={withCurrent(rounds.map(r => ({
                                 value: r.roundId,
                                 label: `${r.stageLabel} · ${r.name} (${ROUND_STATUS_LABEL[r.status] || r.status})`,
-                            }))}
-                            style={{ width: '100%', maxWidth: 400 }}
+                            })), value)}
                         />
-                    </Form.Item>
+                    </Field>
                 );
 
             // ── NEW: Smart result select based on match format ────────────────
             case 'result_select': {
                 const resultOptions = RESULT_OPTIONS[selectedFormat] || [];
                 return (
-                    <Form.Item
+                    <Field
                         key={name}
-                        {...commonProps}
+                        {...fieldProps}
                         help={!selectedFormat ? 'Selecciona un partido primero para ver las opciones' : undefined}
                     >
                         <Select
+                            aria-invalid={!!error || undefined}
                             placeholder={selectedFormat ? `Resultado (${selectedFormat})` : 'Selecciona un partido primero'}
-                            options={resultOptions}
+                            value={value}
+                            onChange={pick}
+                            options={withCurrent(resultOptions, value)}
                             disabled={!selectedFormat || resultOptions.length === 0}
-                            style={{ width: '100%', maxWidth: 400 }}
                         />
-                    </Form.Item>
+                    </Field>
                 );
             }
 
@@ -494,20 +588,18 @@ const BasicForm = ({ fields, names, record, onCancel, onSuccess, table, maxTagCo
     };
 
     return (
-        <Card className="border-0 bg-transparent" styles={{ body: { padding: 0 } }}>
-            <Form form={form} layout="vertical" onFinish={onFinish}>
-                {fields.map((field, index) => renderFormItem(field, index))}
+        <form onSubmit={onFinish} noValidate className="flex flex-col gap-4">
+            {fields.map((field, index) => renderFormItem(field, index))}
 
-                <Divider className="my-4" />
+            <Divider className="my-1" />
 
-                <Space className="w-100 justify-content-end">
-                    <Button onClick={onCancel} icon={<CloseOutlined />}>Cancelar</Button>
-                    <Button type="primary" htmlType="submit" loading={loading} icon={onCollect ? <PlusOutlined /> : <SaveOutlined />}>
-                        {onCollect ? 'Añadir a la lista' : (record ? 'Actualizar' : 'Guardar')}
-                    </Button>
-                </Space>
-            </Form>
-        </Card>
+            <div className="flex flex-wrap justify-end gap-3">
+                <Button onClick={onCancel} icon={<X size={16} />}>Cancelar</Button>
+                <Button variant="primary" type="submit" loading={loading} icon={onCollect ? <Plus size={16} /> : <Save size={16} />}>
+                    {onCollect ? 'Añadir a la lista' : (record ? 'Actualizar' : 'Guardar')}
+                </Button>
+            </div>
+        </form>
     );
 };
 

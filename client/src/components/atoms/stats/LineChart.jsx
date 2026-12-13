@@ -1,5 +1,8 @@
 import React, { useMemo } from 'react';
 
+// El texto va dentro del viewBox y encoge con él: en móvil sube para que se lea.
+const TXT = 'fill-ink-soft text-[10px] tabular-nums max-[700px]:text-[13px]';
+
 /** Paso de eje "bonito": 1, 2 o 5 por la potencia de 10 que toque. */
 const niceStep = (rough) => {
     if (!(rough > 0)) return 1;
@@ -61,52 +64,56 @@ function LineChart({ labels = [], series = [], signed = false, baselineLabel, ar
 
     const fmt = (v) => (signed && v > 0 ? `+${Math.round(v)}` : `${Math.round(v)}`);
 
+    const shown = labels.map((_, i) => i).filter(i => i % chart.every === 0 || i === labels.length - 1);
+    // Con nombres de liga no caben en una línea: se alternan en dos.
+    const twoRows = labels.some(l => l.length > 6);
+
     // Las etiquetas finales se reparten en vertical para que no se solapen.
     const ordered = [...series]
         .map(s => ({ ...s, last: s.values[s.values.length - 1] }))
         .sort((a, b) => b.last - a.last);
 
     return (
-        <svg className="pstats-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
+        <svg className="block h-auto w-full overflow-visible" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
             {chart.ticks.map((t) => {
                 const isZero = t.value === 0;
                 return (
                     <g key={`t${t.value}`}>
                         <line
-                            className={isZero ? 'axis' : 'grid'}
+                            className={isZero ? 'stroke-ink-soft' : 'stroke-line/60'}
                             x1={chart.x0} y1={t.y} x2={chart.x1} y2={t.y}
                             strokeWidth={isZero ? 1.5 : 1}
                         />
-                        <text className="tick" x={chart.x0 - 6} y={t.y + 3.5} textAnchor="end">{fmt(t.value)}</text>
+                        <text className={TXT} x={chart.x0 - 6} y={t.y + 3.5} textAnchor="end">{fmt(t.value)}</text>
                         {isZero && baselineLabel && (
-                            <text x={chart.x0 - 6} y={t.y + 15} textAnchor="end">{baselineLabel}</text>
+                            <text className={TXT} x={chart.x0 - 6} y={t.y + 15} textAnchor="end">{baselineLabel}</text>
                         )}
                     </g>
                 );
             })}
 
-            {labels.map((label, i) => (
-                (i % chart.every === 0 || i === labels.length - 1) && (
-                    <text
-                        key={`x${i}`}
-                        x={chart.xOf(i)}
-                        y={H - PAD.bottom + 17}
-                        textAnchor={i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle'}
-                    >
-                        {label.length > 11 ? label.slice(0, 10) + '…' : label}
-                    </text>
-                )
+            {shown.map((i, n) => (
+                <text
+                    key={`x${i}`}
+                    className={TXT}
+                    x={chart.xOf(i)}
+                    y={H - PAD.bottom + 17 + (twoRows ? (n % 2) * 14 : 0)}
+                    textAnchor={i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle'}
+                >
+                    {labels[i].length > 11 ? labels[i].slice(0, 10) + '…' : labels[i]}
+                </text>
             ))}
 
             {series.map((s) => (
                 <g key={s.name}>
                     <title>{`${s.name} — ${s.values.map(fmt).join(' · ')}`}</title>
-                    <path className="line" d={chart.path(s.values)} stroke={s.mark} />
+                    <path d={chart.path(s.values)} stroke={s.mark} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                     <circle
-                        className="dot"
+                        className="stroke-card"
+                        strokeWidth="2"
                         cx={chart.xOf(s.values.length - 1)}
                         cy={chart.yOf(s.values[s.values.length - 1])}
-                        r="3.5"
+                        r="4"
                         fill={s.mark}
                     />
                 </g>
@@ -115,9 +122,9 @@ function LineChart({ labels = [], series = [], signed = false, baselineLabel, ar
             {ordered.map((s, rank) => (
                 <text
                     key={`l${s.name}`}
-                    className="direct"
+                    className="text-[10.5px] font-bold tabular-nums max-[700px]:text-[14px]"
                     x={chart.x1 + 9}
-                    y={PAD.top + 12 + rank * 13}
+                    y={PAD.top + 12 + rank * 15}
                     fill={s.text}
                 >
                     {fmt(s.last)}

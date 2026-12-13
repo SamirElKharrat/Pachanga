@@ -1,0 +1,33 @@
+/* Predicciones: las marcas de boli.
+   En la capa `components` para que cualquier utilidad le gane. */
+@layer components {
+  /* La marca de boli: se sale un poco de la casilla, como a mano */
+  .pg-pen {
+    position: absolute;
+    inset: -5px;
+    width: calc(100% + 10px);
+    height: calc(100% + 10px);
+    overflow: visible;
+    pointer-events: none;
+    color: var(--pg-info);
+  }
+  .pg-pen path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: pg-pen-draw 0.5s ease-out forwards;
+  }
+  .pg-pen path + path {
+    animation-duration: 0.3s;
+    animation-delay: 0.25s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pg-pen path { animation: none; stroke-dashoffset: 0; }
+  }
+}
+
+@keyframes pg-pen-draw { to { stroke-dashoffset: 0; } }

@@ -1,35 +1,41 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Row, Col, Avatar, Tooltip, Typography, Button, Empty, List, Tag, Space, Skeleton, Modal, Flex, theme } from 'antd';
-import { UserOutlined, FilterOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
+import { BookOpen, ExternalLink, FilterX, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useHomeData } from '../../hooks/useHomeData';
 import { useTheme as useAppTheme } from '../../context/ThemeContext';
-import YearFilter from '../atoms/YearFilter';
+import { Avatar, Button, Card, Empty, Modal, Skeleton, SkeletonBlock, Tag, Tooltip, cx } from '../ui';
 import WinnerCelebration from '../atoms/WinnerCelebration';
 import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../atoms/cosmetics/Cosmetic';
 import { BannerBackground } from '../atoms/cosmetics/Banner';
-import LeagueInfoPanel from '../atoms/LeagueInfoPanel';
-import SegmentedControl from '../atoms/SegmentedControl';
-import RoundPicker from '../atoms/RoundPicker';
+import LeagueBar from '../atoms/LeagueBar';
 import { defaultRound } from '../../utils/rounds';
 import { showAlert } from '../atoms/AlertInfo';
-import { STATUS_COLORS, RANK_STYLES, QUESTION_POINTS } from '../../constants/pachanga';
+import { QUESTION_POINTS } from '../../constants/pachanga';
 // Las cartas que juega la gente (atoms/cards/RoundCards, cinta + panel) están quitadas de
 // Inicio por ahora: el componente sigue ahí para volver a ponerlo.
 import MyRoundCards from '../atoms/cards/MyRoundCards';
 import RoundDuel from '../atoms/duels/RoundDuel';
 
-const { Text } = Typography;
+/**
+ * Colores de cada estado de una predicción o una respuesta (borde, fondo y texto).
+ * Van enteras para que Tailwind las encuentre; el color sale del token del tema.
+ */
+const TONE = {
+    correct: 'border-pleno/45 bg-pleno/15 text-pleno',
+    partial: 'border-acierto/45 bg-acierto/15 text-acierto',
+    wrong: 'border-fallo/45 bg-fallo/15 text-fallo',
+    pending: 'border-line bg-raised/60 text-ink-soft',
+};
 
-const MATCHES_PER_GROUP = 6;
+/** Lo que oye un lector de pantalla en cada celda de la rejilla. */
+const STATUS_LABEL = { correct: 'Pleno', partial: 'Solo ganador', wrong: 'Fallo', pending: 'Por jugar' };
 
-// Split array into chunks of `size`
-function chunkArray(arr, size) {
-    const chunks = [];
-    for (let i = 0; i < arr.length; i += size) {
-        chunks.push(arr.slice(i, i + size));
-    }
-    return chunks;
+/** Logo de equipo: un hueco gris si no hay. */
+function TeamLogo({ team, size, className, alt = '' }) {
+    const box = cx('shrink-0 object-contain', className);
+    const dims = { width: size, height: size };
+    if (!team?.logo_url) return <span aria-hidden="true" className={cx(box, 'inline-block bg-raised')} style={dims} />;
+    return <img src={team.logo_url} alt={alt} className={cx('pg-crest', box)} style={dims} />;
 }
 
 /**
@@ -81,23 +87,17 @@ function QuestionStrip({ questions, participation, answers, isCurrent, revealAns
     const won = infos.filter(i => i.status === 'correct').length * QUESTION_POINTS;
 
     return (
-        <div style={{ marginTop: 13, paddingTop: 11, borderTop: '1px dashed rgba(var(--tint), 0.10)' }}>
-            <Text
-                strong
-                style={{
-                    display: 'block', marginBottom: 8, fontSize: 9,
-                    letterSpacing: '0.13em', textTransform: 'uppercase', color: 'var(--text-faint)',
-                }}
-            >
+        <div className="mt-3 border-0 border-t border-dashed border-line pt-3">
+            <p className="m-0 mb-2 text-[10px] font-bold uppercase tracking-[0.13em] text-ink-soft">
                 Preguntas{settled.length > 0
                     ? ` · +${won} de ${settled.length * QUESTION_POINTS}`
                     : ' · sin corregir'}
-            </Text>
+            </p>
 
-            <Flex wrap="wrap" gap={8}>
+            <div className="flex flex-wrap gap-2">
                 {infos.map(({ question, status, answer, hidden }) => {
-                    const c = hidden ? STATUS_COLORS.pending : (STATUS_COLORS[status] ?? STATUS_COLORS.pending);
                     const missing = status === 'missing';
+                    const tone = hidden ? TONE.pending : (TONE[status] ?? TONE.pending);
                     // Oculta pero respondida: se dice que respondió, no qué.
                     const label = hidden
                         ? (missing ? 'Sin responder' : 'Respondida')
@@ -106,48 +106,33 @@ function QuestionStrip({ questions, participation, answers, isCurrent, revealAns
                     return (
                         // En el tooltip va también la respuesta entera: las de texto se
                         // cortan con «…» en la pastilla.
-                        <Tooltip key={question.id} title={hidden || missing ? question.text : `${question.text} · ${answer}`}>
-                            <Flex
-                                align="center"
-                                gap={7}
-                                style={{
-                                    borderRadius: 9,
-                                    padding: '6px 11px',
-                                    maxWidth: '100%',
-                                    background: missing ? 'transparent' : c.bg,
-                                    border: missing
-                                        ? '1px dashed rgba(var(--pred-fallo-rgb), 0.35)'
-                                        : `1px solid ${c.border}`,
-                                }}
+                        <Tooltip key={question.id} className="max-w-full" title={hidden || missing ? question.text : `${question.text} · ${answer}`}>
+                            <span
+                                tabIndex={0}
+                                className={cx(
+                                    'pg-focus flex max-w-full items-center gap-2 rounded-[9px] border px-3 py-1.5',
+                                    missing ? 'border-dashed border-fallo/35 bg-transparent' : tone,
+                                )}
                             >
-                                <div style={{ minWidth: 0 }}>
-                                    <Text
-                                        style={{
-                                            display: 'block', fontSize: 9.5, lineHeight: 1.2,
-                                            color: 'var(--text-faint)', maxWidth: 130,
-                                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                        }}
-                                    >
+                                <span className="block min-w-0">
+                                    <span className="block max-w-[130px] truncate text-[10px] leading-tight text-ink-soft">
                                         {question.text}
-                                    </Text>
-                                    <Text
-                                        strong
-                                        style={{
-                                            display: 'block', fontSize: 12, lineHeight: 1.3, maxWidth: 160,
-                                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                            color: missing ? 'var(--pred-fallo)' : c.text,
-                                            fontStyle: (missing || hidden) ? 'italic' : 'normal',
-                                            fontWeight: (missing || hidden) ? 400 : 700,
-                                        }}
+                                    </span>
+                                    <span
+                                        className={cx(
+                                            'block max-w-[160px] truncate text-xs leading-snug',
+                                            missing && 'text-fallo',
+                                            (missing || hidden) ? 'font-normal italic' : 'font-bold',
+                                        )}
                                     >
                                         {label}
-                                    </Text>
-                                </div>
-                            </Flex>
+                                    </span>
+                                </span>
+                            </span>
                         </Tooltip>
                     );
                 })}
-            </Flex>
+            </div>
         </div>
     );
 }
@@ -168,94 +153,72 @@ function getPredInfo(match, participation, predictions, results) {
     return { pred, predictedTeam, status };
 }
 
+/** Cabecera de cada bloque: avatar y nombre, marcado si eres tú. */
+function BlockHeader({ participation, isCurrent, size, showYou }) {
+    const { getAvatarSrc } = useAppTheme();
+    return (
+        <div className="flex items-center gap-2.5 pl-1">
+            <Avatar
+                src={getAvatarSrc(participation.User?.logo_url)}
+                name={participation.User?.username}
+                size={size}
+                className={isCurrent ? 'ring-2 ring-primary' : 'ring-1 ring-line'}
+            />
+            <span className={cx('min-w-0 truncate text-[13px] font-bold tracking-[0.02em]', isCurrent ? 'text-primary-ink' : 'text-ink')}>
+                {participation.User?.username} {showYou && isCurrent && '(Tú)'}
+            </span>
+        </div>
+    );
+}
+
 // ── Desktop: user-centric 6x6 grid of cards ──────────────────────────────────
 function DesktopMatchGroupBlock({ matchGroup, participation, predictions, results, currentUser, questions, questionAnswers, revealAnswers }) {
     const isCurrent = currentUser?.id === participation.id;
-    const { getAvatarSrc } = useAppTheme();
     return (
-        <Flex vertical gap="middle" style={{ position: 'relative' }}>
-            {/* User Header */}
-            <Space align="center" size={10} style={{ paddingLeft: 4 }}>
-                <Avatar
-                    src={getAvatarSrc(participation.User?.logo_url)}
-                    icon={<UserOutlined />}
-                    size={32}
-                    style={{
-                        border: isCurrent ? '2px solid var(--accent)' : '1px solid rgba(var(--tint),0.15)',
-                        boxShadow: isCurrent ? '0 0 10px rgba(var(--accent-rgb),0.3)' : 'none'
-                    }}
-                />
-                <Text style={{
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: isCurrent ? 'var(--accent)' : 'rgba(var(--tint),0.85)',
-                    letterSpacing: '0.02em'
-                }}>
-                    {participation.User?.username} {isCurrent && '(Tú)'}
-                </Text>
-            </Space>
+        <div className="relative flex flex-col gap-4">
+            <BlockHeader participation={participation} isCurrent={isCurrent} size={32} showYou />
 
-            <Flex
-                wrap="wrap"
-                gap={10}
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(85px, 1fr))'
-                }}
-            >
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(85px,1fr))] gap-2.5 p-0">
                 {matchGroup.map(match => {
                     const { pred, predictedTeam, status } = getPredInfo(match, participation, predictions, results);
-                    const c = STATUS_COLORS[status];
+                    const [home, away] = match.Teams ?? [];
 
                     return (
-                        <Card
+                        <li
                             key={match.id}
-                            styles={{
-                                body: {
-                                    padding: '8px 4px',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: 4,
-                                    minHeight: 100
-                                }
-                            }}
-                            style={{
-                                background: c.bg,
-                                border: `1px solid ${c.border}`,
-                                borderRadius: 10,
-                                boxShadow: '0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-                                transition: 'all 0.2s ease',
-                            }}
+                            className={cx(
+                                'flex min-h-[100px] flex-col items-center justify-center gap-1 rounded-[12px] border-2 px-1 py-2',
+                                TONE[status],
+                            )}
                         >
-                            <Flex align="center" gap={4} style={{ marginBottom: 2 }}>
-                                <Avatar src={match.Teams?.[0]?.logo_url} shape="square" size={12} style={{ borderRadius: 2 }} />
-                                <Text type="secondary" style={{ fontSize: 7, fontWeight: 800, opacity: 0.5 }}>VS</Text>
-                                <Avatar src={match.Teams?.[1]?.logo_url} shape="square" size={12} style={{ borderRadius: 2 }} />
-                            </Flex>
+                            <span className="sr-only">{`${home?.acronym ?? ''} vs ${away?.acronym ?? ''}: ${STATUS_LABEL[status]}`}</span>
+                            <span aria-hidden="true" className="mb-0.5 flex items-center gap-1">
+                                <TeamLogo team={home} size={12} className="rounded-[2px]" />
+                                <span className="text-[7px] font-extrabold text-ink-soft">VS</span>
+                                <TeamLogo team={away} size={12} className="rounded-[2px]" />
+                            </span>
 
                             {predictedTeam ? (
-                                <Flex vertical align="center" gap={3}>
-                                    <Avatar
-                                        src={predictedTeam.logo_url}
-                                        shape="square"
+                                <span className="flex flex-col items-center gap-1">
+                                    <TeamLogo
+                                        team={predictedTeam}
                                         size={32}
-                                        style={{ borderRadius: 6, filter: 'drop-shadow(0 3px 5px rgba(0,0,0,0.25))' }}
+                                        alt={predictedTeam.acronym || predictedTeam.name || ''}
+                                        className="rounded-[6px]"
                                     />
                                     {pred?.description && (
-                                        <Text style={{ fontSize: 11, color: c.text, fontWeight: 800, lineHeight: 1 }}>
+                                        <span className="text-[11px] font-extrabold leading-none tabular-nums">
                                             {pred.description}
-                                        </Text>
+                                        </span>
                                     )}
-                                </Flex>
+                                </span>
                             ) : (
-                                <Text type="secondary" style={{ fontSize: 18, fontWeight: 300 }}>–</Text>
+                                <span aria-hidden="true" className="text-lg font-light text-ink-soft">–</span>
                             )}
-                        </Card>
+                        </li>
                     );
                 })}
-            </Flex>
+            </ul>
 
             <QuestionStrip
                 questions={questions}
@@ -264,70 +227,68 @@ function DesktopMatchGroupBlock({ matchGroup, participation, predictions, result
                 isCurrent={isCurrent}
                 revealAnswers={revealAnswers}
             />
-        </Flex>
+        </div>
     );
 }
 
 // ── Mobile: vertically stacked matches for a single user ────────────────────
 function MobileMatchGroupBlock({ matchGroup, participation, predictions, results, currentUser, questions, questionAnswers, revealAnswers }) {
     const isCurrent = currentUser?.id === participation.id;
-    const { getAvatarSrc } = useAppTheme();
-    const { token } = theme.useToken();
     return (
-        <Flex vertical gap={8} style={{ marginBottom: 24 }}>
-            {/* User header for mobile block */}
-            <Space align="center" size={10} style={{ padding: '0 4px 4px' }}>
-                <Avatar src={getAvatarSrc(participation.User?.logo_url)} icon={<UserOutlined />} size={26} style={{ border: isCurrent ? '2px solid var(--accent)' : '1px solid rgba(var(--tint),0.1)' }} />
-                <Text strong style={{ fontSize: 13, color: isCurrent ? 'var(--accent)' : 'inherit' }}>{participation.User?.username}</Text>
-            </Space>
+        <div className="mb-6 flex flex-col gap-2">
+            <div className="px-1 pb-1">
+                <BlockHeader participation={participation} isCurrent={isCurrent} size={26} />
+            </div>
 
-            {matchGroup.map(match => {
-                const { pred, predictedTeam, status } = getPredInfo(match, participation, predictions, results);
-                const c = STATUS_COLORS[status];
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {matchGroup.map(match => {
+                    const { pred, predictedTeam, status } = getPredInfo(match, participation, predictions, results);
+                    const [home, away] = match.Teams ?? [];
+                    const shortLabel = `${home?.acronym} vs ${away?.acronym}`;
 
-                const shortLabel = `${match.Teams?.[0]?.acronym} vs ${match.Teams?.[1]?.acronym}`;
-
-                return (
-                    <Flex
-                        key={match.id}
-                        align="center"
-                        justify="space-between"
-                        style={{
-                            padding: '8px 12px',
-                            background: c.bg,
-                            border: `1px solid ${c.border}`,
-                            borderRadius: 12,
-                            minHeight: 40
-                        }}
-                    >
-                        {/* Left side: The Matchup (compact logos + text) */}
-                        <Flex align="center" gap={8}>
-                            <Avatar src={match.Teams?.[0]?.logo_url} shape="square" size={18} style={{ borderRadius: 3, background: 'transparent' }} />
-                            <Text type="secondary" style={{ fontSize: 9, fontWeight: 900, opacity: 0.3 }}>VS</Text>
-                            <Avatar src={match.Teams?.[1]?.logo_url} shape="square" size={18} style={{ borderRadius: 3, background: 'transparent' }} />
-                            <Text strong style={{ fontSize: 11, color: 'rgba(var(--tint), 0.45)', marginLeft: 2 }}>
-                                {shortLabel}
-                            </Text>
-                        </Flex>
-
-                        {/* Right side: The Prediction status */}
-                        <Flex align="center" gap={8}>
-                            {predictedTeam ? (
-                                <Flex align="center" gap={6}>
-                                    <Avatar src={predictedTeam.logo_url} shape="square" size={18} style={{ borderRadius: 3, background: 'transparent' }} />
-                                    {pred?.description && (
-                                        <Text strong style={{ fontSize: 12, color: c.text, fontWeight: 800 }}>
-                                            {pred.description}
-                                        </Text>
-                                    )}
-                                </Flex>
-                            ) : (
-                                <Text type="secondary" style={{ fontSize: 11, opacity: 0.5 }}>—</Text>
+                    return (
+                        <li
+                            key={match.id}
+                            className={cx(
+                                'flex min-h-10 items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2',
+                                TONE[status],
                             )}
-                        </Flex>
-                    </Flex>
-                );
-            })}
+                        >
+                            {/* Left side: The Matchup (compact logos + text) */}
+                            <span className="flex min-w-0 items-center gap-2">
+                                <TeamLogo team={home} size={18} className="rounded-[3px]" />
+                                <span aria-hidden="true" className="text-[9px] font-black text-ink-soft">VS</span>
+                                <TeamLogo team={away} size={18} className="rounded-[3px]" />
+                                <span className="ml-0.5 truncate text-[11px] font-bold text-ink-soft">
+                                    {shortLabel}
+                                </span>
+                            </span>
+
+                            {/* Right side: The Prediction status */}
+                            <span className="flex shrink-0 items-center gap-1.5">
+                                <span className="sr-only">{STATUS_LABEL[status]}:</span>
+                                {predictedTeam ? (
+                                    <>
+                                        <TeamLogo
+                                            team={predictedTeam}
+                                            size={18}
+                                            alt={predictedTeam.acronym || predictedTeam.name || ''}
+                                            className="rounded-[3px]"
+                                        />
+                                        {pred?.description && (
+                                            <span className="text-xs font-extrabold tabular-nums">
+                                                {pred.description}
+                                            </span>
+                                        )}
+                                    </>
+                                ) : (
+                                    <span className="text-[11px] text-ink-soft">—</span>
+                                )}
+                            </span>
+                        </li>
+                    );
+                })}
+            </ul>
 
             <QuestionStrip
                 questions={questions}
@@ -336,7 +297,7 @@ function MobileMatchGroupBlock({ matchGroup, participation, predictions, results
                 isCurrent={isCurrent}
                 revealAnswers={revealAnswers}
             />
-        </Flex>
+        </div>
     );
 }
 
@@ -352,20 +313,32 @@ function MatchGroupBlock(props) {
     return isMobile
         ? <MobileMatchGroupBlock {...props} />
         : (
-            <Card
-                styles={{ body: { padding: '16px 20px' } }}
-                style={{ background: 'rgba(var(--tint),0.01)', border: '1px solid rgba(var(--tint),0.05)', borderRadius: 16, marginBottom: 24 }}
-            >
+            <div className="rounded-card border border-line bg-raised/25 px-5 py-4">
                 <DesktopMatchGroupBlock {...props} />
-            </Card>
+            </div>
         );
 }
+
+/** Marca de subida/bajada en la clasificación. */
+function Movement({ movement }) {
+    const base = 'text-[13px] leading-none';
+    if (movement === 'up') return <span role="img" aria-label="Sube" className={cx(base, 'font-black text-success')}>▲</span>;
+    if (movement === 'down') return <span role="img" aria-label="Baja" className={cx(base, 'font-black text-danger')}>▼</span>;
+    if (movement === 'same') return <span role="img" aria-label="Igual" className={cx(base, 'font-bold text-ink-soft')}>—</span>;
+    return null; // first week or no data
+}
+
+/** Insignia del puesto: oro, plata y bronce para el podio; el 1.º, con brillo. */
+const RANK_BADGE = {
+    1: 'bg-rank-1 text-on-rank shadow-[0_0_10px_var(--pg-rank-1)]',
+    2: 'bg-rank-2 text-on-rank',
+    3: 'bg-rank-3 text-on-rank',
+};
 
 function Home() {
     const location = useLocation();
     const nav = useNavigate();
     const { getAvatarSrc } = useAppTheme();
-    const { token } = theme.useToken();
 
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [selectedLeague, setSelectedLeague] = useState(location.state?.leagueId || null);
@@ -373,11 +346,6 @@ function Home() {
     const [selectedParticipants, setSelectedParticipants] = useState([]);
     const [showCelebration, setShowCelebration] = useState(true);
     const [rulesModalVisible, setRulesModalVisible] = useState(false);
-
-    // State to collapse/expand filter selection panel
-    const [filtersCollapsed, setFiltersCollapsed] = useState(() => {
-        return localStorage.getItem('pachanga_filters_collapsed') === 'true';
-    });
 
     const {
         leagues,
@@ -411,12 +379,10 @@ function Home() {
         }
     }, [filteredLeagues]);
 
-    const handleYearChange = (year) => {
-        setSelectedYear(year);
-    };
-
     // Cuando cambie la liga, resetear la jornada inmediatamente
-    const handleLeagueChange = (val) => {
+    const handleLeagueChange = (val, year) => {
+        setSelectedYear(year);
+        if (val === selectedLeague) return;
         setSelectedLeague(val);
         setSelectedWeek(null);
         setSelectedParticipants([]);
@@ -433,8 +399,6 @@ function Home() {
     }, [weeks, selectedLeague, selectedWeek]);
 
     const selectedRound = weeks.find(w => w.id === selectedWeek);
-
-
 
     // El estado de las ligas (scheduled → live → finished) lo avanza el servidor por
     // calendario: server/utils/lifecycle.js. Aquí solo se lee.
@@ -456,39 +420,41 @@ function Home() {
     // y manda a unirse otra vez a quien ya está dentro.
     if (status === 'error' && leagues.length === 0) {
         return (
-            <Flex vertical align="center" justify="center" style={{ minHeight: '60vh', padding: 24 }}>
+            <div className="flex min-h-[60vh] flex-col items-center justify-center p-6">
                 <Empty
                     description={
-                        <Space direction="vertical">
-                            <Text strong>No se pudieron cargar tus ligas</Text>
-                            <Text type="secondary">Puede ser un corte momentáneo del servidor.</Text>
-                        </Space>
+                        <span className="flex flex-col gap-1">
+                            <strong className="text-ink">No se pudieron cargar tus ligas</strong>
+                            <span>Puede ser un corte momentáneo del servidor.</span>
+                        </span>
                     }
-                >
-                    <Button type="primary" size="large" onClick={reload}>
-                        Reintentar
-                    </Button>
-                </Empty>
-            </Flex>
+                    action={
+                        <Button variant="primary" size="lg" onClick={reload}>
+                            Reintentar
+                        </Button>
+                    }
+                />
+            </div>
         );
     }
 
     if (!loading && leagues.length === 0) {
         return (
-            <Flex vertical align="center" justify="center" style={{ minHeight: '60vh', padding: 24 }}>
+            <div className="flex min-h-[60vh] flex-col items-center justify-center p-6">
                 <Empty
                     description={
-                        <Space direction="vertical">
-                            <Text strong>No estás unido a ninguna liga</Text>
-                            <Text type="secondary">Únete a una liga para empezar a predecir resultados.</Text>
-                        </Space>
+                        <span className="flex flex-col gap-1">
+                            <strong className="text-ink">No estás unido a ninguna liga</strong>
+                            <span>Únete a una liga para empezar a predecir resultados.</span>
+                        </span>
                     }
-                >
-                    <Button type="primary" size="large" onClick={() => nav('/leagues/')}>
-                        Ver ligas disponibles
-                    </Button>
-                </Empty>
-            </Flex>
+                    action={
+                        <Button variant="primary" size="lg" onClick={() => nav('/leagues/')}>
+                            Ver ligas disponibles
+                        </Button>
+                    }
+                />
+            </div>
         );
     }
 
@@ -531,351 +497,233 @@ function Home() {
         });
         return list;
     })();
-    const matchGroups = chunkArray(matches, MATCHES_PER_GROUP);
+
+    const currentLeague = leagues.find(l => l.id === selectedLeague);
 
     return (
-        <Flex vertical style={{ padding: '12px 12px 32px' }}>
+        <div className="flex flex-col px-3 pt-3 pb-8">
 
-            {/* ── Scrollbar hiding style & premium select toggles ── */}
-            <style>{`
-                .hide-scrollbar::-webkit-scrollbar {
-                    display: none;
-                }
-                .hide-scrollbar {
-                    -ms-overflow-style: none;
-                    scrollbar-width: none;
-                }
-                .selectors-card .ant-card-body {
-                    padding: 16px 20px;
-                }
-                @media (max-width: 576px) {
-                    .selectors-card .ant-card-body {
-                        padding: 12px 14px !important;
-                    }
-                }
-            `}</style>
-
-            {/* ── Collapsible selectors card ── */}
-            <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                <Col xs={24}>
-                    <Card
-                        className="selectors-card"
-                        title={
-                            <Space size={8}>
-                                <FilterOutlined style={{ color: token.colorPrimary }} />
-                                <span style={{ fontSize: 13, fontWeight: 700 }}>Filtros de Competición</span>
-                            </Space>
-                        }
-                        extra={
-                            <Button
-                                type="text"
-                                size="small"
-                                onClick={() => {
-                                    setFiltersCollapsed(prev => {
-                                        const next = !prev;
-                                        localStorage.setItem('pachanga_filters_collapsed', String(next));
-                                        return next;
-                                    });
-                                }}
-                                icon={filtersCollapsed ? <DownOutlined /> : <UpOutlined />}
-                                style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-                            >
-                                {filtersCollapsed ? 'Mostrar' : 'Ocultar'}
-                            </Button>
-                        }
-                        style={{
-                            background: 'rgba(var(--tint), 0.02)',
-                            border: '1px solid rgba(var(--tint), 0.06)',
-                            borderRadius: 16,
-                            marginBottom: 0
-                        }}
-                    >
-                        {filtersCollapsed ? (
-                            <Space split={<span style={{ color: 'rgba(var(--tint),0.15)' }}>|</span>} style={{ width: '100%' }} wrap>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                    Año: <span style={{ color: token.colorText, fontWeight: 600 }}>{selectedYear || 'Todos'}</span>
-                                </Text>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                    Liga: <span style={{ color: token.colorText, fontWeight: 600 }}>{leagues.find(l => l.id === selectedLeague)?.name || 'Ninguna'}</span>
-                                </Text>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                    Jornada: <span style={{ color: token.colorText, fontWeight: 600 }}>{selectedRound ? `${selectedRound.stageLabel} · ${selectedRound.name}` : 'Ninguna'}</span>
-                                </Text>
-                            </Space>
-                        ) : (
-                            <Row gutter={[16, 16]}>
-                                {/* AÑO (Restored custom YearFilter) */}
-                                <Col xs={24}>
-                                    <YearFilter
-                                        leagues={leagues}
-                                        selectedYear={selectedYear}
-                                        onYearChange={handleYearChange}
-                                    />
-                                </Col>
-
-                                {/* LIGA SELECCIONADA */}
-                                <Col xs={24}>
-                                    <Flex vertical gap={8}>
-                                        <Text strong style={{ display: 'block', fontSize: 11, textTransform: 'uppercase', color: 'rgba(var(--tint),0.5)', letterSpacing: '0.08em' }}>Liga Seleccionada</Text>
-                                        {loading && leagues.length === 0 ? (
-                                            <Skeleton.Button active block style={{ height: 32 }} />
-                                        ) : (
-                                            <SegmentedControl
-                                                options={filteredLeagues.map(l => ({ value: l.id, label: l.name }))}
-                                                value={selectedLeague}
-                                                onChange={handleLeagueChange}
-                                                disabled={loading && leagues.length === 0}
-                                            />
-                                        )}
-                                    </Flex>
-                                </Col>
-
-                                {/* FASE Y JORNADA */}
-                                <RoundPicker
-                                    rounds={weeks}
-                                    value={selectedWeek}
-                                    onChange={setSelectedWeek}
-                                    loading={loading}
-                                />
-                            </Row>
-                        )}
-                    </Card>
-                </Col>
-            </Row>
-
-            {/* ── League Info Panel ── */}
-            <LeagueInfoPanel
-                league={leagues.find(l => l.id === selectedLeague)}
-                onShowRules={() => setRulesModalVisible(true)}
-            />
-
-            {/* ── Tus cartas de esta jornada, en corto (solo si la liga juega cartas) ── */}
-            <MyRoundCards
-                league={leagues.find(l => l.id === selectedLeague)}
-                round={selectedRound}
-                matches={matches}
-            />
-
-            {/* ── Tu duelo de la jornada (mismas ligas que las cartas) ── */}
-            <RoundDuel
-                league={leagues.find(l => l.id === selectedLeague)}
-                round={selectedRound}
-            />
+            {/* ── Liga y jornada; debajo, tu duelo y tus cartas (solo si la liga los juega) ── */}
+            <Card className="mb-4" padding="none">
+                <LeagueBar
+                    leagues={leagues}
+                    year={selectedYear}
+                    league={currentLeague}
+                    onLeague={handleLeagueChange}
+                    rounds={weeks}
+                    round={selectedRound}
+                    onRound={setSelectedWeek}
+                >
+                    {currentLeague?.rules && (
+                        <Button variant="ghost" size="sm" icon={<BookOpen size={16} />} onClick={() => setRulesModalVisible(true)}>Reglamento</Button>
+                    )}
+                    {currentLeague?.leaguepedia_url && (
+                        <Button variant="ghost" size="sm" icon={<ExternalLink size={16} />} onClick={() => window.open(currentLeague.leaguepedia_url, '_blank', 'noopener')}>Leaguepedia</Button>
+                    )}
+                </LeagueBar>
+                <div className="grid md:grid-cols-2 *:border-line *:border-t-2 *:only:col-span-full md:*:last:not-only:border-l-2">
+                    <RoundDuel league={currentLeague} round={selectedRound} />
+                    <MyRoundCards league={currentLeague} round={selectedRound} matches={matches} />
+                </div>
+            </Card>
 
             {/* ── Main content ── */}
-            <Row gutter={[12, 16]}>
+            <div className="grid items-start gap-x-3 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 
                 {/* Clasificación */}
-                <Col xs={24} lg={8}>
-                    <Card
-                        data-tour="league-ranking"
-                        title="Clasificación"
-                        extra={
-                            selectedParticipants.length > 0 ? (
-                                <Tooltip title="Quitar todos los filtros">
-                                    <Button
-                                        type="text"
-                                        size="small"
-                                        icon={<FilterOutlined style={{ color: 'var(--danger)' }} />}
-                                        onClick={handleClearAll}
-                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                    />
-                                </Tooltip>
-                            ) : null
-                        }
-                        styles={{ body: { padding: 0 } }}
-                    >
-                        {loading ? (
-                            <Skeleton active style={{ padding: 16 }} />
-                        ) : (
-                            <>
-                                {selectedParticipants.length > 0 && (
-                                    <div style={{
-                                        padding: '12px 14px',
-                                        borderBottom: '1px solid rgba(var(--tint),0.06)',
-                                        background: 'rgba(var(--tint),0.01)'
-                                    }}>
-                                        <Flex wrap="wrap" gap={6}>
-                                            {selectedParticipants.map(p => (
-                                                <Tag
-                                                    key={p.id}
-                                                    closable
-                                                    onClose={() => handleRemoveParticipant(p)}
-                                                    color="success"
-                                                    style={{
-                                                        background: 'rgba(var(--success-rgb), 0.12)',
-                                                        border: '1px solid rgba(var(--success-rgb), 0.25)',
-                                                        color: 'var(--success)',
-                                                        borderRadius: 4,
-                                                        fontSize: 10,
-                                                        fontWeight: 700,
-                                                        padding: '1px 5px',
-                                                        margin: 0,
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center'
-                                                    }}
-                                                >
-                                                    {p.User?.username}
-                                                </Tag>
-                                            ))}
-                                        </Flex>
-                                    </div>
-                                )}
-                                <List
-                                    dataSource={[...participants].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))}
-                                    renderItem={(item) => {
-                                        const favTeam = favoriteTeams.find(f => f.user_id === item.User.id)?.team;
-                                        const isCurrent = currentUser?.id === item.id;
-                                        const isSelected = selectedParticipants.some(p => p.id === item.id);
-                                        const rank = item.rank ?? 999;
-                                        // El fondo y su resplandor van por separado: antes el glow se
-                                        // construía concatenando el alfa al hex (`${rankColor}55`), y eso
-                                        // deja de funcionar en cuanto el color es una variable CSS.
-                                        const rankStyle = RANK_STYLES[rank] ?? RANK_STYLES.default;
-
-                                        // Movement indicator
-                                        const movement = item.movement;
-                                        const movementEl = movement === 'up'
-                                            ? <span style={{ color: 'var(--success)', fontSize: 13, fontWeight: 900, lineHeight: 1 }}>▲</span>
-                                            : movement === 'down'
-                                                ? <span style={{ color: 'var(--danger)', fontSize: 13, fontWeight: 900, lineHeight: 1 }}>▼</span>
-                                                : movement === 'same'
-                                                    ? <span style={{ color: 'var(--text-faint)', fontSize: 13, fontWeight: 700, lineHeight: 1 }}>—</span>
-                                                    : null; // first week or no data
-
-                                        return (
-                                            <List.Item
-                                                key={item.user_id}
-                                                className="cos-banner-host"
-                                                onClick={() => handleParticipantFilter(item)}
-                                                style={{
-                                                    padding: '10px 12px',
-                                                    cursor: (isCurrent) ? 'default' : 'pointer',
-                                                    background: isSelected
-                                                        ? 'rgba(var(--success-rgb), 0.08)'
-                                                        : (isCurrent ? 'rgba(var(--accent-rgb),0.05)' : 'transparent'),
-                                                    borderLeft: isSelected
-                                                        ? '3px solid var(--success)'
-                                                        : (isCurrent ? '3px solid var(--accent)' : '3px solid transparent'),
-                                                    transition: 'all 0.2s',
-                                                }}
-                                            >
-                                                {/* Su banner de fondo. Solo se mueve el tuyo; el
-                                                    resto, al pasar el ratón. */}
-                                                <BannerBackground userId={item.User.id} still={!isCurrent} veil="sides" />
-                                                <Flex align="center" gap={8} style={{ width: '100%' }}>
-                                                    {/* Rank badge */}
-                                                    <Flex
-                                                        align="center"
-                                                        justify="center"
-                                                        style={{
-                                                            width: 26, height: 26,
-                                                            background: rankStyle.bg,
-                                                            borderRadius: 6,
-                                                            fontWeight: 800, fontSize: 11,
-                                                            color: rank <= 3 ? 'var(--black)' : 'var(--white)',
-                                                            boxShadow: rankStyle.glow ? `0 0 8px ${rankStyle.glow}` : 'none',
-                                                            flexShrink: 0,
-                                                        }}
-                                                    >
-                                                        {rank}
-                                                    </Flex>
-                                                    {/* Movement arrow */}
-                                                    <Flex justify="center" align="center" style={{ width: 14, flexShrink: 0 }}>
-                                                        {movementEl}
-                                                    </Flex>
-                                                    <CosmeticFrame userId={item.User.id}>
-                                                        <Avatar src={getAvatarSrc(item.User.logo_url)} icon={<UserOutlined />} size={32} />
-                                                    </CosmeticFrame>
-                                                    <Flex vertical style={{ flex: 1, minWidth: 0 }}>
-                                                        <Text strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                            <CosmeticName userId={item.User.id}>{item.User.username}</CosmeticName> {isCurrent && <span style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 700 }}>(Tú)</span>}
-                                                        </Text>
-                                                        <CosmeticTitle userId={item.User.id} />
-                                                        {favTeam && (
-                                                            <Tooltip title={favTeam.name}>
-                                                                <Avatar size={14} shape="square" src={favTeam.logo_url} style={{ borderRadius: 2 }} />
-                                                            </Tooltip>
-                                                        )}
-                                                    </Flex>
-                                                    <Tag color="gold" style={{ margin: 0 }}>{item.points} pts</Tag>
-                                                </Flex>
-                                            </List.Item>
-                                        );
-                                    }}
+                <Card
+                    data-tour="league-ranking"
+                    title="Clasificación"
+                    padding="none"
+                    className="overflow-hidden"
+                    extra={
+                        selectedParticipants.length > 0 ? (
+                            <Tooltip title="Quitar todos los filtros">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label="Quitar todos los filtros"
+                                    icon={<FilterX size={16} className="text-danger" />}
+                                    onClick={handleClearAll}
                                 />
-                            </>
-                        )}
+                            </Tooltip>
+                        ) : null
+                    }
+                >
+                    {loading ? (
+                        <Skeleton className="p-4" />
+                    ) : (
+                        <>
+                            {selectedParticipants.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 border-b border-line px-3.5 py-3">
+                                    {selectedParticipants.map(p => (
+                                        <Tag key={p.id} tone="success" className="rounded-[4px] pr-1 text-[10px]">
+                                            {p.User?.username}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRemoveParticipant(p)}
+                                                aria-label={`Quitar a ${p.User?.username} del filtro`}
+                                                className="pg-focus relative inline-grid size-4 cursor-pointer place-items-center rounded-[3px] border-0 bg-transparent p-0 text-current after:absolute after:-inset-3.5 after:content-[''] hover:bg-success/20"
+                                            >
+                                                <X size={11} aria-hidden="true" />
+                                            </button>
+                                        </Tag>
+                                    ))}
+                                </div>
+                            )}
+                            <ol className="m-0 list-none p-0">
+                                {[...participants].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)).map((item) => {
+                                    const favTeam = favoriteTeams.find(f => f.user_id === item.User.id)?.team;
+                                    const isCurrent = currentUser?.id === item.id;
+                                    const isSelected = selectedParticipants.some(p => p.id === item.id);
+                                    const rank = item.rank ?? 999;
 
-                    </Card>
-                </Col>
+                                    const content = (
+                                        <>
+                                            {/* Rank badge */}
+                                            <span
+                                                className={cx(
+                                                    'grid size-[26px] shrink-0 place-items-center rounded-[6px] text-[11px] font-extrabold',
+                                                    RANK_BADGE[rank] ?? 'bg-raised text-ink',
+                                                )}
+                                            >
+                                                {rank}
+                                            </span>
+                                            {/* Movement arrow */}
+                                            <span className="flex w-3.5 shrink-0 items-center justify-center">
+                                                <Movement movement={item.movement} />
+                                            </span>
+                                            <CosmeticFrame userId={item.User.id}>
+                                                <Avatar src={getAvatarSrc(item.User.logo_url)} name={item.User.username} size={32} />
+                                            </CosmeticFrame>
+                                            <span className="flex min-w-0 flex-1 flex-col">
+                                                <span className="block truncate font-semibold text-ink">
+                                                    <CosmeticName userId={item.User.id}>{item.User.username}</CosmeticName>{' '}
+                                                    {isCurrent && <span className="text-[11px] font-bold text-primary-ink">(Tú)</span>}
+                                                </span>
+                                                <CosmeticTitle userId={item.User.id} />
+                                                {favTeam && (
+                                                    <Tooltip title={favTeam.name}>
+                                                        <img
+                                                            src={favTeam.logo_url}
+                                                            alt={favTeam.name}
+                                                            className="pg-crest mt-0.5 size-3.5 rounded-[2px] object-contain"
+                                                        />
+                                                    </Tooltip>
+                                                )}
+                                            </span>
+                                            <span className="inline-block shrink-0 whitespace-nowrap rounded-chip bg-tag px-2 text-xs font-bold leading-5 text-tag-ink tabular-nums">
+                                                {item.points} pts
+                                            </span>
+                                        </>
+                                    );
+
+                                    const rowClass = 'flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm';
+
+                                    return (
+                                        <li
+                                            key={item.user_id}
+                                            className={cx(
+                                                'cos-banner-host border-b border-l-[3px] border-b-line last:border-b-0',
+                                                isSelected
+                                                    ? 'border-l-success bg-success/10'
+                                                    : isCurrent
+                                                        ? 'border-l-primary bg-primary/5'
+                                                        : cx('border-l-transparent', rank === 1 && 'bg-rank-1/8'),
+                                            )}
+                                        >
+                                            {/* Su banner de fondo. Solo se mueve el tuyo; el
+                                                resto, al pasar el ratón. */}
+                                            <BannerBackground userId={item.User.id} still veil="sides" />
+                                            {isCurrent ? (
+                                                // Tú siempre sales: tu fila no filtra.
+                                                <div className={rowClass}>{content}</div>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={isSelected}
+                                                    onClick={() => handleParticipantFilter(item)}
+                                                    className={cx(
+                                                        rowClass,
+                                                        'cursor-pointer border-0 bg-transparent transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-ink motion-reduce:transition-none',
+                                                    )}
+                                                >
+                                                    {content}
+                                                </button>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                        </>
+                    )}
+                </Card>
 
                 {/* Predicciones */}
-                <Col xs={24} lg={16}>
-                    <Card
-                        data-tour="predictions-grid"
-                        title={selectedRound ? `Predicciones · ${selectedRound.name}` : 'Predicciones de la Jornada'}
-                        loading={loading}
-                        styles={{ body: { padding: '12px 10px' } }}
-                    >
-                        {/* Sin la jornada entera hecha —partidos Y preguntas— no se ve
-                            lo de los demás. */}
-                        {(!predictionsMade || !myQuestionsDone || matches.length === 0) ? (
-                            <Flex justify="center" align="center" style={{ padding: '40px 16px' }}>
-                                {matches.length === 0 ? (
-                                    <Empty description="No hay partidos programados en esta jornada" />
-                                ) : (
-                                    <Space direction="vertical" align="center">
-                                        <Text type="secondary">
-                                            Haz las predicciones cochino.
-                                        </Text>
-                                        <Button
-                                            type="primary"
-                                            size="large"
-                                            onClick={() => nav('/predictions/')}
-                                            style={{ marginTop: 12 }}
-                                        >
-                                            Ir a las predicciones.
-                                        </Button>
-                                    </Space>
-                                )}
-                            </Flex>
-                        ) : (
-                            <Flex vertical gap={10}>
-                                {visibleParticipants.map((participation) => (
-                                    <MatchGroupBlock
-                                        key={participation.id}
-                                        matchGroup={matches}
-                                        participation={participation}
-                                        participants={visibleParticipants}
-                                        predictions={predictions}
-                                        results={results}
-                                        currentUser={currentUser}
-                                        questions={questions}
-                                        questionAnswers={questionAnswers}
-                                        revealAnswers={myQuestionsDone}
-                                    />
-                                ))}
-                            </Flex>
-                        )}
-                    </Card>
-                </Col>
-            </Row>
+                <Card
+                    data-tour="predictions-grid"
+                    title={selectedRound ? `Predicciones · ${selectedRound.name}` : 'Predicciones de la Jornada'}
+                    padding="none"
+                    bodyClassName="px-2.5 py-3 sm:p-4"
+                >
+                    {loading ? (
+                        <Skeleton className="p-2" />
+                    ) : (!predictionsMade || !myQuestionsDone || matches.length === 0) ? (
+                        /* Sin la jornada entera hecha —partidos Y preguntas— no se ve
+                           lo de los demás. */
+                        <div className="flex items-center justify-center px-4 py-10">
+                            {matches.length === 0 ? (
+                                <Empty description="No hay partidos programados en esta jornada" />
+                            ) : (
+                                <div className="flex flex-col items-center gap-3">
+                                    <p className="m-0 text-ink-soft">
+                                        Haz las predicciones cochino.
+                                    </p>
+                                    <Button
+                                        variant="primary"
+                                        size="lg"
+                                        onClick={() => nav('/predictions/')}
+                                    >
+                                        Ir a las predicciones.
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="flex flex-col gap-3">
+                            {visibleParticipants.map((participation) => (
+                                <MatchGroupBlock
+                                    key={participation.id}
+                                    matchGroup={matches}
+                                    participation={participation}
+                                    participants={visibleParticipants}
+                                    predictions={predictions}
+                                    results={results}
+                                    currentUser={currentUser}
+                                    questions={questions}
+                                    questionAnswers={questionAnswers}
+                                    revealAnswers={myQuestionsDone}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </Card>
+            </div>
 
             {/* ── Rules Modal ── */}
             <Modal
                 title="Reglamento"
                 open={rulesModalVisible}
-                onCancel={() => setRulesModalVisible(false)}
-                footer={null}
-                styles={{ body: { maxHeight: '60vh', overflowY: 'auto', whiteSpace: 'pre-wrap' } }}
+                onClose={() => setRulesModalVisible(false)}
+                scrollBody
             >
-                {leagues.find(l => l.id === selectedLeague)?.rules || 'No hay reglamento disponible.'}
+                <div className="whitespace-pre-wrap">
+                    {currentLeague?.rules || 'No hay reglamento disponible.'}
+                </div>
             </Modal>
 
             {/* ── Winner Celebration ── */}
             {(() => {
-                const currentLeague = leagues.find(l => l.id === selectedLeague);
                 const isFinished = currentLeague?.status === 'finished';
                 if (!isFinished) return null;
 
@@ -906,7 +754,7 @@ function Home() {
                     />
                 );
             })()}
-        </Flex>
+        </div>
     );
 }
 

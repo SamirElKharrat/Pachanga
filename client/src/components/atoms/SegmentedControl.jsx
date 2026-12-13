@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Select, Avatar, Segmented, Space, Flex } from 'antd';
+import { Segmented, Select } from '../ui';
 
 /**
  * A sleek Segmented Control component with responsive mobile fallback.
- * On mobile (<768px) it renders an Ant Design Select dropdown instead.
- * 
+ * On mobile (<768px) it renders a Select dropdown instead.
+ *
  * @param {Object[]} options - Array of options { value, label, logo (optional), badge (optional), icon (optional ReactNode, before the label) }
  * @param {string|number} value - Currently selected value
  * @param {Function} onChange - Callback on change
  * @param {boolean} disabled - Whether the control is disabled/loading
+ * @param {string} [aria-label] - Nombre accesible del grupo (opcional).
  */
 /**
  * El punto de aviso de una opción. Existe para que lo que vive detrás de una pestaña
@@ -17,15 +18,23 @@ import { Select, Avatar, Segmented, Space, Flex } from 'antd';
 const Badge = () => (
     <span
         aria-hidden="true"
-        style={{
-            width: 6, height: 6, borderRadius: '50%', flex: '0 0 6px',
-            background: 'var(--pred-acierto)',
-            boxShadow: '0 0 0 3px rgba(var(--pred-acierto-rgb), 0.18)',
-        }}
+        className="inline-block size-1.5 shrink-0 rounded-full bg-acierto in-data-checked:bg-current shadow-[0_0_0_3px_color-mix(in_srgb,var(--pg-acierto)_22%,transparent)]"
     />
 );
 
-export default function SegmentedControl({ options, value, onChange, disabled }) {
+/** El contenido de una opción: logo (si es una URL), icono, texto y aviso. */
+const OptionLabel = ({ opt }) => (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+        {opt.logo && typeof opt.logo === 'string' && opt.logo.startsWith('http') && (
+            <img src={opt.logo} alt="" className="size-4 shrink-0 rounded-[3px] object-contain" />
+        )}
+        {opt.icon}
+        <span>{opt.label}</span>
+        {opt.badge && <Badge />}
+    </span>
+);
+
+export default function SegmentedControl({ options, value, onChange, disabled, 'aria-label': ariaLabel }) {
     const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
 
     useEffect(() => {
@@ -36,53 +45,37 @@ export default function SegmentedControl({ options, value, onChange, disabled })
 
     if (!options || options.length === 0) return null;
 
-    // ── Mobile: Ant Design Select ───────────────────────────────────────────
+    const items = options.map(opt => ({
+        value: opt.value,
+        label: <OptionLabel opt={opt} />,
+        search: typeof opt.label === 'string' ? opt.label : String(opt.value),
+    }));
+
+    // ── Móvil: desplegable ──────────────────────────────────────────────────
     if (isMobile) {
         return (
             <Select
-                style={{ width: '100%' }}
+                className="w-full"
                 value={value}
                 onChange={onChange}
                 disabled={disabled}
-                options={options.map(opt => ({
-                    label: (
-                        <Space size={8}>
-                            {opt.logo && typeof opt.logo === 'string' && opt.logo.startsWith('http') && (
-                                <Avatar src={opt.logo} size={16} shape="square" style={{ background: 'transparent', borderRadius: 3 }} />
-                            )}
-                            {opt.icon}
-                            <span>{opt.label}</span>
-                            {opt.badge && <Badge />}
-                        </Space>
-                    ),
-                    value: opt.value
-                }))}
+                aria-label={ariaLabel}
+                options={items}
             />
         );
     }
 
-    // ── Desktop: Ant Design Segmented ────────────────────────────────────────
+    // ── Escritorio: segmentado en una línea; si no cabe, se desplaza ────────
     return (
-        <Flex style={{ overflowX: 'auto', maxWidth: '100%', paddingBottom: 8 }}>
+        <div className="flex max-w-full overflow-x-auto pb-2">
             <Segmented
+                className="w-max"
                 disabled={disabled}
                 value={value}
                 onChange={onChange}
-                style={{ minWidth: 'max-content' }}
-                options={options.map(opt => ({
-                    label: (
-                        <Space size={8} style={{ padding: '2px 6px' }}>
-                            {opt.logo && typeof opt.logo === 'string' && opt.logo.startsWith('http') && (
-                                <Avatar src={opt.logo} size={16} shape="square" style={{ background: 'transparent' }} />
-                            )}
-                            {opt.icon}
-                            <span>{opt.label}</span>
-                            {opt.badge && <Badge />}
-                        </Space>
-                    ),
-                    value: opt.value
-                }))}
+                aria-label={ariaLabel}
+                options={items}
             />
-        </Flex>
+        </div>
     );
 }

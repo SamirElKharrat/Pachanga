@@ -1,4 +1,7 @@
 import React from 'react';
+import { RARITY_LABEL } from '../../../utils/cards';
+import { holoPointer } from './holo';
+import '../css/cards.css';
 
 const svg = (children) => (
     <svg className="card-ico" viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
@@ -22,4 +25,36 @@ export function CardEmblem({ cardKey }) {
             {ICONS[cardKey] || <span className="card-x2">×2</span>}
         </span>
     );
+}
+
+/**
+ * Una carta quieta, para enseñarla (tienda y perfil). Las legendarias llevan la lámina
+ * holográfica (css/cards.css).
+ *
+ * @param {Object} props
+ * @param {string} props.cardKey
+ * @param {string} props.rarity - comun | poco | raro | epico | leg
+ * @param {string} props.label
+ * @param {string} [props.text] - Lo que pone debajo del nombre.
+ * @param {string} [props.title] - La descripción entera, al pasar por encima.
+ * @param {React.ReactNode} [props.tag] - En vez del nombre de la rareza.
+ * @param {number} [props.count] - Cuántas hay, si más de una.
+ */
+export function CardFace({ cardKey, rarity, label, text, title, tag, count = 1 }) {
+    return (
+        <div className={`card-tile is-static rar-${rarity}`} title={title} {...(rarity === 'leg' ? holoPointer : {})}>
+            <span className="card-rar">
+                <span>{tag ?? (RARITY_LABEL[rarity] || '')}</span>
+                {count > 1 ? <span className="card-count">×{count}</span> : <span className="card-gem" />}
+            </span>
+            <CardEmblem cardKey={cardKey} />
+            <b>{label}</b>
+            <p>{text}</p>
+        </div>
+    );
+}
+
+/** El filo holográfico de una caja legendaria (la caja, con `relative isolate` y borde). */
+export function HoloFrame() {
+    return <span className="pg-holo-frame" aria-hidden="true" />;
 }

@@ -1,0 +1,643 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   PEGATINA — hoja base de Tailwind v4
+   ═══════════════════════════════════════════════════════════════════════════
+
+   Un solo sitio para: el orden de capas, los tokens de Tailwind, los valores de
+   cada tema y los pocos patrones repetidos (tarjeta, pegatina, botón, chip,
+   campo). La API de cada componente del kit está en components/ui.
+
+   ── Orden de las capas ───────────────────────────────────────────────────────
+   main.jsx importa esta hoja ANTES que los componentes. Es a propósito: el CSS de
+   algunos componentes usa `@layer components`, y en el build manda la primera capa
+   que aparece. Si esta hoja no va la primera, `components` queda por debajo de
+   `base` y el reset se come los estilos.
+
+   ── Temas ────────────────────────────────────────────────────────────────────
+   ThemeContext pone `data-theme="dark|light|worlds"` en <html> (y antes de que
+   cargue React, el script de index.html). Cada bloque de abajo solo cambia
+   variables `--pg-*`; las formas son las mismas en los tres.
+
+   Regla: en componentes no hay hex sueltos. Todo color sale de un token.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Variantes por tema, para los pocos casos que no se resuelven con un token:
+   `light:shadow-none`, `worlds:uppercase`. */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+@custom-variant worlds (&:where([data-theme="worlds"], [data-theme="worlds"] *));
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TOKENS DE TAILWIND
+   `inline`: la utilidad lleva `var(--pg-x)` dentro, así sigue al tema aunque
+   se redefina en un subárbol. La opacidad (`bg-pleno/15`) funciona con
+   color-mix sobre cualquier valor.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@theme inline {
+  /* Fuera la paleta por defecto (red-500, slate-900…): si no está aquí, no existe. */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Superficies y texto */
+  --color-canvas: var(--pg-canvas);       /* lienzo de la app */
+  --color-card: var(--pg-card);           /* tarjeta, modal, panel */
+  --color-raised: var(--pg-raised);       /* hover, cabecera de tabla, pista */
+  --color-field: var(--pg-field);         /* fondo de input */
+  --color-line: var(--pg-line);           /* filetes y separadores suaves */
+  --color-edge: var(--pg-edge);           /* el borde de 2px de las pegatinas */
+  --color-ink: var(--pg-ink);             /* texto principal */
+  --color-ink-soft: var(--pg-ink-soft);   /* texto secundario (AA sobre card y canvas) */
+  --color-scrim: var(--pg-scrim);         /* velo tras modal y cajón */
+
+  /* Marca */
+  --color-primary: var(--pg-primary);         /* relleno de botón primario */
+  --color-primary-ink: var(--pg-primary-ink); /* texto/icono en color de marca (AA) */
+  --color-on-primary: var(--pg-on-primary);
+  --color-accent: var(--pg-accent);           /* amarillo pegatina */
+  --color-on-accent: var(--pg-on-accent);
+  --color-shadow-b: var(--pg-shadow-b);       /* sombra dura de color (tomate) */
+  --color-key: var(--pg-key);                 /* cara del botón secundario */
+
+  /* Estados de predicción y semánticos */
+  --color-pleno: var(--pg-pleno);
+  --color-acierto: var(--pg-acierto);
+  --color-fallo: var(--pg-fallo);
+  --color-pendiente: var(--pg-pendiente);
+  --color-live: var(--pg-live);
+  --color-success: var(--pg-success);
+  --color-warning: var(--pg-warning);
+  --color-danger: var(--pg-danger);
+  --color-info: var(--pg-info);
+
+  /* Rarezas */
+  --color-rar-comun: var(--pg-rar-comun);
+  --color-rar-poco: var(--pg-rar-poco);
+  --color-rar-raro: var(--pg-rar-raro);
+  --color-rar-epico: var(--pg-rar-epico);
+  --color-rar-leg: var(--pg-rar-leg);
+
+  /* Podio */
+  --color-rank-1: var(--pg-rank-1);
+  --color-rank-2: var(--pg-rank-2);
+  --color-rank-3: var(--pg-rank-3);
+  --color-on-rank: var(--pg-on-rank);
+
+  /* Lateral y etiqueta de monedas */
+  --color-sider: var(--pg-sider);
+  --color-sider-ink: var(--pg-sider-ink);
+  --color-sider-muted: var(--pg-sider-muted);
+  --color-sider-line: var(--pg-sider-line);
+  --color-tag: var(--pg-tag);
+  --color-tag-ink: var(--pg-tag-ink);
+
+  /* Gráficas: marcas (chart-N) y texto (chart-text-N). Ver styles/theme.js. */
+  --color-chart-1: var(--pg-chart-1);
+  --color-chart-2: var(--pg-chart-2);
+  --color-chart-3: var(--pg-chart-3);
+  --color-chart-4: var(--pg-chart-4);
+  --color-chart-5: var(--pg-chart-5);
+  --color-chart-6: var(--pg-chart-6);
+  --color-chart-ref: var(--pg-chart-ref);
+
+  /* Tipografía */
+  --font-title: var(--pg-font-title);
+  --font-body: var(--pg-font-body);
+
+  /* Forma */
+  --radius-card: 14px;
+  --radius-btn: 12px;
+  --radius-field: 12px;
+  --radius-chip: 999px;
+
+  /* Sombras duras de las tarjetas: desplazadas, sin desenfoque y en gris. `-alt`, en
+     color, solo para lo que hay que destacar. */
+  --shadow-hard-sm: 3px 3px 0 var(--pg-shadow);
+  --shadow-hard-sm-alt: 3px 3px 0 var(--pg-shadow-b);
+  --shadow-hard-lg: 7px 7px 0 var(--pg-shadow);
+
+  /* El canto de los botones (Tecla): `shadow-key` el neutro, `-accent` el de lo elegido */
+  --shadow-key: 0 4px 0 var(--pg-key-edge);
+  --shadow-key-accent: 0 4px 0 var(--pg-accent-edge);
+
+  --animate-pop: pg-pop 1.1s ease-in-out infinite;
+  --animate-beat: pg-beat 2s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   VALORES POR TEMA
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Pegatina oscura (por defecto) ─────────────────────────────────────── */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --pg-canvas: #17151f;
+  --pg-card: #221f2d;
+  --pg-raised: #2e2a3d;
+  --pg-field: #14121b;
+  --pg-line: #4a4458;
+  --pg-edge: #f1eadb;
+  --pg-ink: #f6f1e7;
+  --pg-ink-soft: #c4bfd0;
+  --pg-scrim: #08060ebd;
+
+  --pg-primary: #ff5a3c;
+  --pg-primary-ink: #ff8a70;
+  --pg-on-primary: #17151f;
+  --pg-accent: #ffc83d;
+  --pg-on-accent: #17151f;
+  --pg-shadow: #4a4458;
+  --pg-shadow-b: #ff5a3c;
+  --pg-key: #3a344c;
+  --pg-key-edge: #0d0b12;
+  --pg-primary-edge: #a5301b;
+  --pg-accent-edge: #a87b12;
+
+  --pg-pleno: #6ee7a8;
+  --pg-acierto: #ffc83d;
+  --pg-fallo: #ff7089;
+  --pg-pendiente: #a8a2b8;
+  --pg-live: #6ee7a8;
+  --pg-success: #6ee7a8;
+  --pg-warning: #ffc83d;
+  --pg-danger: #ff7089;
+  --pg-info: #7cc4ff;
+
+  --pg-rar-comun: #a8a2b8;
+  --pg-rar-poco: #6ee7a8;
+  --pg-rar-raro: #7cc4ff;
+  --pg-rar-epico: #c3a4ff;
+  --pg-rar-leg: #ffc83d;
+
+  --pg-rank-1: #ffc83d;
+  --pg-rank-2: #d7d2e4;
+  --pg-rank-3: #e8845c;
+  --pg-on-rank: #17151f;
+
+  --pg-sider: #110f18;
+  --pg-sider-ink: #f6f1e7;
+  --pg-sider-muted: #c4bfd0;
+  --pg-sider-line: #3a3548;
+  --pg-tag: #ffc83d;
+  --pg-tag-ink: #17151f;
+
+  /* Gráficas. Las marcas son el juego validado de siempre (daltonismo, ≥3:1). */
+  --pg-chart-1: #3b82f6;
+  --pg-chart-2: #b8860b;
+  --pg-chart-3: #8b5cf6;
+  --pg-chart-4: #059669;
+  --pg-chart-5: #f43f5e;
+  --pg-chart-6: #0891b2;
+  --pg-chart-text-1: #93c5fd;
+  --pg-chart-text-2: #fcd34d;
+  --pg-chart-text-3: #c4b5fd;
+  --pg-chart-text-4: #6ee7b7;
+  --pg-chart-text-5: #fda4af;
+  --pg-chart-text-6: #67e8f9;
+  --pg-chart-ref: #64748b;
+  --pg-chart-ref-text: #cbd5e1;
+
+  --pg-font-title: 'Archivo Black', 'Arial Black', sans-serif;
+  --pg-font-body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --pg-title-case: none;
+  --pg-title-track: -0.005em;
+  --pg-title-weight: 400;
+
+  --pg-pattern: repeating-linear-gradient(135deg, #ffffff07 0 2px, transparent 2px 14px);
+}
+
+/* ── Pegatina clara: papel, tinta y las mismas sombras de color ────────── */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --pg-canvas: #f5f4f0;
+  --pg-card: #ffffff;
+  --pg-raised: #ebe8e1;
+  --pg-field: #ffffff;
+  --pg-line: #cfc9bd;
+  --pg-edge: #17151f;
+  --pg-ink: #17151f;
+  --pg-ink-soft: #4f4b5a;
+  --pg-scrim: #17151fa6;
+
+  --pg-primary: #d93a1e;        /* blanco encima: 4,6:1 */
+  --pg-primary-ink: #b3301a;
+  --pg-on-primary: #ffffff;
+  --pg-accent: #ffc83d;
+  --pg-on-accent: #17151f;
+  --pg-shadow: #bdb6a8;
+  --pg-shadow-b: #ff5a3c;
+  --pg-key: #e6e2d9;
+  --pg-key-edge: #b3ab9b;
+  --pg-primary-edge: #8a200d;
+  --pg-accent-edge: #a87b12;
+
+  --pg-pleno: #0c643d;
+  --pg-acierto: #794f00;
+  --pg-fallo: #a11a30;
+  --pg-pendiente: #5f5b6b;
+  --pg-live: #0c643d;
+  --pg-success: #0c643d;
+  --pg-warning: #794f00;
+  --pg-danger: #a11a30;
+  --pg-info: #1f62a8;
+
+  --pg-rar-comun: #5f5b6b;
+  --pg-rar-poco: #0a5f3c;
+  --pg-rar-raro: #1b5596;
+  --pg-rar-epico: #5f38b0;
+  --pg-rar-leg: #6e4e00;
+
+  --pg-rank-1: #ffc83d;
+  --pg-rank-2: #c9c4d6;
+  --pg-rank-3: #e8845c;
+  --pg-on-rank: #17151f;
+
+  --pg-sider: #ebe8e1;
+  --pg-sider-ink: #17151f;
+  --pg-sider-muted: #4f4b5a;
+  --pg-sider-line: #cfc9bd;
+  --pg-tag: #ffc83d;
+  --pg-tag-ink: #17151f;
+
+  --pg-chart-text-1: #1d4ed8;
+  --pg-chart-text-2: #854d0e;
+  --pg-chart-text-3: #6d28d9;
+  --pg-chart-text-4: #047857;
+  --pg-chart-text-5: #be123c;
+  --pg-chart-text-6: #155e75;
+  --pg-chart-ref-text: #475569;
+
+  --pg-pattern: repeating-linear-gradient(135deg, #17151f08 0 2px, transparent 2px 14px);
+}
+
+/* ── Worlds: Pegatina en oro. Mismas formas; cambian paleta y letra. ───── */
+[data-theme="worlds"] {
+  color-scheme: dark;
+
+  --pg-canvas: #08080b;
+  --pg-card: #101118;
+  --pg-raised: #1c1e28;
+  --pg-field: #0b0c10;
+  --pg-line: #3a3d47;
+  --pg-edge: #c8aa6e;
+  --pg-ink: #f0e6d2;
+  --pg-ink-soft: #a9a498;
+  --pg-scrim: #000000c2;
+
+  --pg-primary: #c89b3c;
+  --pg-primary-ink: #e3c88a;
+  --pg-on-primary: #14100a;
+  --pg-accent: #e9ce7c;
+  --pg-on-accent: #14100a;
+  --pg-shadow: #3a3d47;
+  --pg-shadow-b: #785a28;
+  --pg-key: #262936;
+  --pg-key-edge: #4a4d5a;
+  --pg-primary-edge: #6b5019;
+  --pg-accent-edge: #80692c;
+
+  --pg-pleno: #e9ce7c;
+  --pg-acierto: #0ac8b9;
+  --pg-fallo: #ef7e82;
+  --pg-pendiente: #8f8a7e;
+  --pg-live: #0ac8b9;
+  --pg-success: #0ac8b9;
+  --pg-warning: #e9ce7c;
+  --pg-danger: #ef7e82;
+  --pg-info: #5b93e8;
+
+  --pg-rar-comun: #a9a498;
+  --pg-rar-poco: #0ac8b9;
+  --pg-rar-raro: #5b93e8;
+  --pg-rar-epico: #a78bfa;
+  --pg-rar-leg: #c89b3c;
+
+  --pg-rank-1: #c89b3c;
+  --pg-rank-2: #c4bfb2;
+  --pg-rank-3: #b5703a;
+  --pg-on-rank: #14100a;
+
+  --pg-sider: #0b0c10;
+  --pg-sider-ink: #f0e6d2;
+  --pg-sider-muted: #a9a498;
+  --pg-sider-line: #262932;
+  --pg-tag: #c89b3c;
+  --pg-tag-ink: #14100a;
+
+  /* ⚠ Juego de Worlds sin validar todavía contra #08080b (ver theme.js). */
+  --pg-chart-1: #5b93e8;
+  --pg-chart-2: #c89b3c;
+  --pg-chart-3: #a78bfa;
+  --pg-chart-4: #0ac8b9;
+  --pg-chart-5: #f4677a;
+  --pg-chart-6: #22b8d4;
+  --pg-chart-text-1: #a9c8f5;
+  --pg-chart-text-2: #e3c88a;
+  --pg-chart-text-3: #cfc0fc;
+  --pg-chart-text-4: #7fe8df;
+  --pg-chart-text-5: #fbaab6;
+  --pg-chart-text-6: #8fe0f0;
+  --pg-chart-ref: #6e6a61;
+  --pg-chart-ref-text: #a9a498;
+
+  --pg-font-title: 'Oswald', 'Arial Narrow', sans-serif;
+  --pg-font-body: 'Barlow', system-ui, -apple-system, sans-serif;
+  --pg-title-case: uppercase;
+  --pg-title-track: 0.035em;
+  --pg-title-weight: 600;
+
+  --pg-pattern: repeating-linear-gradient(135deg, #f0e6d206 0 2px, transparent 2px 14px);
+}
+
+/* Puente con tokens.css: las pantallas sin migrar pintan sus paneles con
+   --bg-*. En el oscuro se apuntan a las superficies de Pegatina para que no
+   queden islas azul pizarra sobre la tinta. los eventos tienen los suyos en events.css;
+   el claro no se toca (ese CSS antiguo nunca tuvo versión clara). */
+:root:not([data-theme="light"]):not([data-theme="worlds"]) {
+  --bg-base: var(--pg-canvas);
+  --bg-surface: var(--pg-card);
+  --bg-surface-rgb: 34, 31, 45;
+  --bg-surface-2: var(--pg-raised);
+  --bg-surface-deep: var(--pg-sider);
+  --bg-elevated: var(--pg-raised);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   BASE (encima del preflight de Tailwind)
+   ═══════════════════════════════════════════════════════════════════════════ */
+@layer base {
+  html {
+    background-color: var(--pg-canvas);
+  }
+  body {
+    background-color: var(--pg-canvas);
+    background-image: var(--pg-pattern);
+    background-attachment: fixed;
+    color: var(--pg-ink);
+    font-family: var(--pg-font-body);
+    font-size: 14px;
+    line-height: 1.5714;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* El preflight deja los botones sin cursor de mano */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  /* Enlaces: color de marca. Las utilidades y el kit mandan encima. */
+  a {
+    color: var(--pg-primary-ink);
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  /* Foco visible en todo lo que se puede enfocar del kit */
+  :where(.pg-focus, .pg-btn, .pg-field, .pg-nav-item):focus-visible {
+    outline: 2px solid var(--pg-primary-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PATRONES PEGATINA — pocos y bien hechos. Todo lo demás, utilidades.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@layer components {
+  /* Titulares: familia, caja y tracking los pone el tema */
+  .pg-title {
+    margin: 0;
+    font-family: var(--pg-font-title);
+    font-weight: var(--pg-title-weight);
+    text-transform: var(--pg-title-case);
+    letter-spacing: var(--pg-title-track);
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  /* Tarjeta: borde claro de 2px y sombra dura. */
+  .pg-card {
+    background-color: var(--pg-card);
+    color: var(--pg-ink);
+    border: 2px solid var(--pg-edge);
+    border-radius: 14px;
+    box-shadow: 4px 4px 0 var(--pg-shadow);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .pg-card-hover:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0 var(--pg-shadow);
+  }
+
+  /* Cabecera de sección: pegatina amarilla, inclinada, con estrella */
+  .pg-sticker {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.14em 0.6em;
+    background: var(--pg-accent);
+    color: var(--pg-on-accent);
+    border-radius: 8px;
+    transform: rotate(-1.5deg);
+    box-shadow: 3px 3px 0 var(--pg-shadow-b);
+    font-family: var(--pg-font-title);
+    font-weight: var(--pg-title-weight);
+    text-transform: var(--pg-title-case);
+    letter-spacing: var(--pg-title-track);
+    line-height: 1.15;
+  }
+  .pg-sticker::before {
+    content: "\2605";
+    margin-right: 0.4em;
+  }
+
+  /* Botón «Tecla»: sin borde, con un canto más oscuro debajo; al pulsar baja hasta él */
+  .pg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--pg-ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    text-decoration: none;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease,
+      background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .pg-btn-sm { min-height: 2rem; padding: 0 0.75rem; font-size: 0.8125rem; border-radius: 10px; }
+  .pg-btn-lg { min-height: 3rem; padding: 0 1.5rem; font-size: 1rem; border-radius: 14px; }
+  .pg-btn-icon { padding: 0; aspect-ratio: 1; }
+
+  .pg-btn-primary { --face: var(--pg-primary); --side: var(--pg-primary-edge); color: var(--pg-on-primary); }
+  .pg-btn-secondary { --face: var(--pg-key); --side: var(--pg-key-edge); }
+  .pg-btn-danger {
+    --face: color-mix(in srgb, var(--pg-danger) 20%, var(--pg-card));
+    --side: color-mix(in srgb, var(--pg-danger) 50%, var(--pg-canvas));
+    color: color-mix(in srgb, var(--pg-danger) 80%, var(--pg-ink));
+  }
+  :is(.pg-btn-primary, .pg-btn-secondary, .pg-btn-danger) { background: var(--face); box-shadow: 0 4px 0 var(--side); }
+  :is(.pg-btn-primary, .pg-btn-secondary, .pg-btn-danger):hover { filter: brightness(1.08); }
+  :is(.pg-btn-primary, .pg-btn-secondary, .pg-btn-danger):active {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 var(--side);
+  }
+  .pg-btn-ghost { color: var(--pg-ink-soft); }
+  .pg-btn-ghost:hover { color: var(--pg-ink); background: color-mix(in srgb, var(--pg-ink) 8%, transparent); }
+
+  .pg-btn:disabled,
+  .pg-btn[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    filter: none;
+  }
+
+  /* Logos con un contorno fino del color del texto: los de liga siempre (los negros se pierden
+     en oscuro); los de equipo, solo en claro (los blancos se pierden en el papel). */
+  .pg-logo, [data-theme="light"] .pg-crest {
+    --logo-line: color-mix(in srgb, var(--pg-ink) 75%, transparent);
+    filter: drop-shadow(0 0 0.6px var(--logo-line)) drop-shadow(0 0 0.6px var(--logo-line));
+  }
+
+  /* Chip / etiqueta. El tono se elige con una clase `.pg-tone-*` (o con
+     `--tone` en línea si el color es dinámico). */
+  .pg-chip {
+    --tone: var(--pg-ink-soft);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.625rem;
+    border: 1.5px solid color-mix(in srgb, var(--tone) 50%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tone) 14%, transparent);
+    color: var(--tone);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+  .pg-chip-solid {
+    background: var(--tone);
+    border-color: var(--pg-edge);
+    color: var(--pg-on-accent);
+  }
+  .pg-tone-pleno { --tone: var(--pg-pleno); }
+  .pg-tone-acierto { --tone: var(--pg-acierto); }
+  .pg-tone-fallo { --tone: var(--pg-fallo); }
+  .pg-tone-pendiente { --tone: var(--pg-pendiente); }
+  .pg-tone-live { --tone: var(--pg-live); }
+  .pg-tone-success { --tone: var(--pg-success); }
+  .pg-tone-warning { --tone: var(--pg-warning); }
+  .pg-tone-danger { --tone: var(--pg-danger); }
+  .pg-tone-info { --tone: var(--pg-info); }
+  .pg-tone-primary { --tone: var(--pg-primary-ink); }
+  .pg-tone-accent { --tone: var(--pg-accent); }
+  .pg-tone-comun { --tone: var(--pg-rar-comun); }
+  .pg-tone-poco { --tone: var(--pg-rar-poco); }
+  .pg-tone-raro { --tone: var(--pg-rar-raro); }
+  .pg-tone-epico { --tone: var(--pg-rar-epico); }
+  .pg-tone-legendario { --tone: var(--pg-rar-leg); }
+
+  /* Punto «en vivo» */
+  .pg-live-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--pg-live);
+    animation: pg-pop 1.1s ease-in-out 5; /* no sin fin: ver cosmetics.css */
+  }
+
+  /* Campo: input, select, textarea */
+  .pg-field {
+    display: block;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid var(--pg-line);
+    border-radius: 12px;
+    background: var(--pg-field);
+    color: var(--pg-ink);
+    font: inherit;
+    font-size: 0.875rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .pg-field::placeholder { color: var(--pg-ink-soft); opacity: 0.8; }
+  .pg-field:focus,
+  .pg-field:focus-within {
+    outline: none;
+    border-color: var(--pg-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pg-primary) 30%, transparent);
+  }
+  .pg-field[aria-invalid="true"] { border-color: var(--pg-danger); }
+  .pg-field:disabled,
+  .pg-field[data-disabled] { opacity: 0.55; cursor: not-allowed; }
+
+  /* Elemento del menú lateral: la pieza seleccionada es amarilla con sombra */
+  .pg-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    margin: 0.25rem 0.5rem;
+    padding: 0 1rem;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--pg-sider-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s, background-color 0.15s;
+  }
+  .pg-nav-item:hover { color: var(--pg-sider-ink); background: color-mix(in srgb, var(--pg-sider-ink) 7%, transparent); }
+  .pg-nav-item[aria-current="page"] {
+    background: var(--pg-accent);
+    color: var(--pg-on-accent);
+    box-shadow: 0 4px 0 var(--pg-accent-edge);
+    font-weight: 800;
+  }
+
+  /* Pegatina se toca para presionar; en táctil, 44px mínimos */
+  @media (pointer: coarse) {
+    .pg-btn:not(.pg-btn-sm),
+    .pg-field,
+    .pg-nav-item { min-height: 44px; }
+  }
+
+  /* Movimiento reducido: sin levantar, sin hundir, sin latir */
+  @media (prefers-reduced-motion: reduce) {
+    .pg-card,
+    .pg-btn,
+    .pg-field,
+    .pg-nav-item { transition: none; }
+    .pg-card-hover:hover,
+    .pg-btn:hover,
+    .pg-btn:active { transform: none; }
+    .pg-live-dot { animation: none; }
+  }
+}
+
+@keyframes pg-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.6); } }
+@keyframes pg-beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+/* Marquesina de Próximos Partidos: la pista lleva dos copias y avanza media. */
+@keyframes pg-marquee { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }

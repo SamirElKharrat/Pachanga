@@ -1,4 +1,5 @@
 import React from 'react';
+import { Moment } from './parts';
 
 /**
  * Uno de los momentos de una liga: el partido que os dividió, la sorpresa, la
@@ -15,7 +16,6 @@ import React from 'react';
  * @param {string} props.text - Color del rótulo, ya con contraste de texto.
  */
 function MomentCard({ kind, moment, mark, text }) {
-    const pct = (n) => `${Math.round(n * 100)} %`;
     const versus = (moment.teams && moment.teams.length)
         ? moment.teams.join(' vs ')
         : `Partido ${moment.matchId}`;
@@ -63,13 +63,7 @@ function MomentCard({ kind, moment, mark, text }) {
     const copy = COPY[kind];
     if (!copy) return null;
 
-    return (
-        <div className="pstats-moment" style={{ '--m-mark': mark, '--m-text': text }}>
-            <div className="pstats-moment-kind">{copy.title}</div>
-            <div className="pstats-moment-main">{copy.main}</div>
-            <div className="pstats-moment-foot">{copy.foot}</div>
-        </div>
-    );
+    return <Moment mark={mark} text={text} kind={copy.title} main={copy.main} foot={copy.foot} />;
 }
 
 export default MomentCard;

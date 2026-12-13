@@ -2,14 +2,10 @@ import React, { useEffect, useState } from 'react';
 import CardInfo from './CardInfo';
 import YearFilter from './YearFilter';
 import { API } from '../../services/api';
-import { Row, Col, Tooltip, Typography, Image, Skeleton, Space, Empty } from 'antd';
+import { Card, Empty, Skeleton, StickerTitle, Tooltip, cx } from '../ui';
 import ModalInfo from './ModalInfo';
 import { useNavigate } from 'react-router-dom';
 import { showAlert } from './AlertInfo';
-import { Card } from 'antd';
-import { GlobalOutlined } from '@ant-design/icons';
-
-const { Title, Text } = Typography;
 
 /**
  * Component for exploring available leagues and joining them.
@@ -123,52 +119,43 @@ const LeagueHome = () => {
         setSelectedYear(year);
     };
 
+    const GRID = 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
+
     return (
-        <div className="p-3" style={{ width: '100%' }}>
-            <Title level={2} style={{ color: 'var(--text-strong)', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: 24 }}>
-                Explorar Ligas
-            </Title>
+        <div className="flex flex-col gap-6">
+            <StickerTitle as="h1" size="lg" className="self-start">Explorar Ligas</StickerTitle>
 
             {!loading && leagues.length > 0 && (
-                <div style={{ marginBottom: 24 }}>
-                    <YearFilter
-                        leagues={leagues}
-                        selectedYear={selectedYear}
-                        onYearChange={handleYearChange}
-                    />
-                </div>
+                <YearFilter
+                    leagues={leagues}
+                    selectedYear={selectedYear}
+                    onYearChange={handleYearChange}
+                />
             )}
 
             {loading ? (
-                <Row gutter={[24, 24]}>
-                    {[1, 2, 3].map(i => (
-                        <Col key={i} xs={24} sm={12} md={12} lg={8} xl={6}>
-                            <Card className="shadow-sm" style={{ borderRadius: '16px', background: 'rgba(var(--tint),0.02)' }}>
-                                <Skeleton active avatar paragraph={{ rows: 3 }} />
-                            </Card>
-                        </Col>
-                    ))}
-                </Row>
+                <div className={GRID}>
+                    {[1, 2, 3].map(i => <Card key={i}><Skeleton avatar lines={3} /></Card>)}
+                </div>
             ) : filteredLeagues.length > 0 ? (
-                <Row gutter={[24, 24]}>
+                <div className={GRID}>
                     {filteredLeagues.map((league) => {
                         const isJoined = joinedLeagues.some(p => p.league_id === league.id);
                         return (
-                            <Col key={league.id} xs={24} sm={12} md={12} lg={8} xl={6}>
-                                <CardInfo
-                                    title={league.name}
-                                    image={league.logo_url}
-                                    status={league.status || 'scheduled'}
-                                    date={{
-                                        dates: [league.start_date, league.end_date]
-                                    }}
-                                    onAction={() => isJoined ? nav(`/leagues/${league.id}`) : handleJoinLeague(league)}
-                                    actionText={isJoined ? "Ver Liga" : "Unirse ahora"}
-                                />
-                            </Col>
+                            <CardInfo
+                                key={league.id}
+                                title={league.name}
+                                image={league.logo_url}
+                                status={league.status || 'scheduled'}
+                                date={{
+                                    dates: [league.start_date, league.end_date]
+                                }}
+                                onAction={() => isJoined ? nav(`/leagues/${league.id}`) : handleJoinLeague(league)}
+                                actionText={isJoined ? "Ver Liga" : "Unirse ahora"}
+                            />
                         );
                     })}
-                </Row>
+                </div>
             ) : (
                 <Empty description="No hay ligas disponibles en este momento." />
             )}
@@ -180,36 +167,32 @@ const LeagueHome = () => {
                 title="Selecciona tu equipo favorito"
                 description={
                     <div>
-                        <Text type="secondary" className="mb-4 d-block">
-                            Para unirte a <strong>{selectedLeague?.name}</strong>, elige el equipo al que apoyarás.
-                        </Text>
-                        <Row gutter={[16, 16]} className="justify-content-center">
-                            {teams.map((team) => (
-                                <Col key={team.id} xs={8} sm={6} md={4}>
-                                    <Tooltip title={team.name}>
-                                        <div
-                                            className="text-center p-2 rounded cursor-pointer transition-all"
-                                            style={{
-                                                borderRadius: 8,
-                                                boxShadow: selectedTeam === team.id ? '0 0 15px rgba(var(--accent-rgb), 0.4)' : 'none',
-                                                background: selectedTeam === team.id ? 'rgba(var(--accent-rgb), 0.1)' : 'transparent',
-                                                border: selectedTeam === team.id ? '1px solid var(--accent)' : '1px solid transparent'
-                                            }}
-                                            onClick={() => setSelectedTeam(selectedTeam === team.id ? null : team.id)}
+                        <p className="mb-4 mt-0 text-sm text-ink-soft">
+                            Para unirte a <strong className="text-ink">{selectedLeague?.name}</strong>, elige el equipo al que apoyarás.
+                        </p>
+                        <div className="grid grid-cols-3 justify-items-center gap-3 sm:grid-cols-4 md:grid-cols-6">
+                            {teams.map((team) => {
+                                const picked = selectedTeam === team.id;
+                                return (
+                                    <Tooltip key={team.id} title={team.name}>
+                                        <button
+                                            type="button"
+                                            aria-label={team.name}
+                                            aria-pressed={picked}
+                                            onClick={() => setSelectedTeam(picked ? null : team.id)}
+                                            className={cx(
+                                                'pg-focus grid size-21 cursor-pointer place-items-center rounded-[12px] border-2 p-2 transition-colors motion-reduce:transition-none',
+                                                picked
+                                                    ? 'border-transparent bg-accent shadow-key-accent'
+                                                    : 'border-transparent bg-raised hover:border-line',
+                                            )}
                                         >
-                                            <Image
-                                                src={team.logo_url}
-                                                alt={team.name}
-                                                preview={false}
-                                                width={60}
-                                                height={60}
-                                                style={{ objectFit: 'contain', pointerEvents: 'none' }}
-                                            />
-                                        </div>
+                                            <img src={team.logo_url} alt="" className="pg-crest size-15 object-contain" />
+                                        </button>
                                     </Tooltip>
-                                </Col>
-                            ))}
-                        </Row>
+                                );
+                            })}
+                        </div>
                     </div>
                 }
                 onSuccess={handleSuccess}

@@ -1,15 +1,13 @@
-import { Typography, Avatar, theme, Card, Space, Divider, Flex } from 'antd';
 import React from 'react';
-
-const { Text } = Typography;
+import { cx } from '../ui';
 
 /**
  * Formats match date into friendly labels like 'HOY', 'MAÑANA' or day/month string.
  *
  * @param {string} dateStr - ISO date string of the match.
- * @returns {Object} Helper object with label, time and theme color.
+ * @returns {{label: string, time: string, soon: boolean}} `soon`: hoy o mañana, va en color.
  */
-const getMatchTimeInfo = (dateStr, token) => {
+const getMatchTimeInfo = (dateStr) => {
     const matchDate = new Date(dateStr);
     const now = new Date();
 
@@ -23,20 +21,44 @@ const getMatchTimeInfo = (dateStr, token) => {
         matchDate.getMonth() === tomorrow.getMonth() &&
         matchDate.getFullYear() === tomorrow.getFullYear();
 
-    const timeStr = matchDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    const time = matchDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 
-    if (isToday) {
-        return { label: 'HOY', time: timeStr, color: token.colorPrimary };
-    } else if (isTomorrow) {
-        return { label: 'MAÑANA', time: timeStr, color: token.colorPrimary };
-    } else {
-        const dayStr = matchDate.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }).toUpperCase();
-        return { label: dayStr, time: timeStr, color: token.colorTextTertiary || 'rgba(255, 255, 255, 0.45)' };
-    }
+    if (isToday) return { label: 'HOY', time, soon: true };
+    if (isTomorrow) return { label: 'MAÑANA', time, soon: true };
+    const label = matchDate.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }).toUpperCase();
+    return { label, time, soon: false };
 };
 
+/** El logo de un equipo; si no tiene o no carga, nada (el nombre va siempre al lado). */
+const TeamLogo = ({ team, className }) => (team?.logo_url
+    ? (
+        <img
+            src={team.logo_url}
+            alt=""
+            className={cx('pg-crest shrink-0 object-contain', className)}
+            onError={(e) => { e.currentTarget.hidden = true; }}
+        />
+    )
+    : null);
+
+/** Un equipo del partido: escudo y siglas. */
+function MatchTeam({ team, right = false }) {
+    return (
+        <span className={cx('flex min-w-0 flex-1 items-center gap-1.5', right && 'flex-row-reverse')} title={team?.name}>
+            <TeamLogo team={team} className="size-[22px]" />
+            <span className="pg-title truncate text-base leading-none">{team?.acronym || team?.name}</span>
+        </span>
+    );
+}
+
 /**
- * La tarjeta de un partido de la fila de Próximos Partidos.
+ * La tarjeta de un partido de la fila de Próximos Partidos: lisa, con una pegatina
+ * torcida asomando por arriba. Amarilla si se está jugando («EN VIVO»); si no, con el
+ * día y la hora, en crema los de hoy y mañana y apagada los demás. La pegatina
+ * sobresale unos 12px: la fila que la contenga tiene que dejarle ese hueco.
+ *
+ * El partido no trae marcador en directo (el resultado se guarda al acabar): en el
+ * centro va «VS», donde iría el marcador si algún día llega.
  *
  * Vive aparte de NextGames porque también la usa la portada, que no tiene sesión:
  * misma tarjeta, distinto destino al pulsarla. Por eso el `onClick` lo decide
@@ -44,124 +66,39 @@ const getMatchTimeInfo = (dateStr, token) => {
  *
  * @param {Object} props
  * @param {Object} props.match - Partido con `date`, `status` y `Teams`.
- * @param {boolean} props.isMobile - Versión apilada para pantallas estrechas.
  * @param {Function} [props.onClick]
  */
-export default function MatchCard({ match, isMobile, onClick }) {
-    const { token } = theme.useToken();
-
+export default function MatchCard({ match, onClick }) {
     const isLive = match.status === 'live';
-    const liveColor = token.colorSuccess || '#10b981';
-    const timeInfo = isLive
-        ? { label: 'EN VIVO', time: '--:--', color: liveColor }
-        : getMatchTimeInfo(match.date, token);
-
-    if (isMobile) {
-        return (
-            <Card
-                hoverable
-                onClick={onClick}
-                styles={{ body: { padding: `${token.paddingXS}px ${token.paddingSM}px` } }}
-                style={{
-                    background: token.colorBgContainer,
-                    border: `1px solid ${token.colorBorderSecondary}`,
-                    borderLeft: `3px solid ${timeInfo.color}`,
-                    borderRadius: token.borderRadiusLG,
-                    flexShrink: 0,
-                    minWidth: 200,
-                }}
-            >
-                <Space size={token.marginSM} align="center">
-                    {/* Left Col: Badge status / time */}
-                    <Space direction="vertical" size={2} align="center" style={{ minWidth: 52 }}>
-                        <Text style={{
-                            fontSize: 9,
-                            fontWeight: 800,
-                            color: timeInfo.color,
-                            letterSpacing: '0.05em',
-                            lineHeight: 1
-                        }}>
-                            {timeInfo.label}
-                        </Text>
-                        <Text style={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: isLive ? liveColor : token.colorText,
-                            lineHeight: 1.2
-                        }}>
-                            {timeInfo.time}
-                        </Text>
-                    </Space>
-
-                    <Divider type="vertical" style={{ borderColor: token.colorSplit, height: 36, margin: 0 }} />
-
-                    {/* Right Col: Stacked Teams */}
-                    <Flex vertical gap={4} style={{ minWidth: 95 }}>
-                        <Flex align="center" gap={6}>
-                            <Avatar src={match.Teams?.[0]?.logo_url} size={16} shape="square" style={{ background: 'transparent' }} />
-                            <Text strong style={{ fontSize: 12, color: token.colorText, maxWidth: 75 }} ellipsis>
-                                {match.Teams?.[0]?.name}
-                            </Text>
-                        </Flex>
-                        <Flex align="center" gap={6}>
-                            <Avatar src={match.Teams?.[1]?.logo_url} size={16} shape="square" style={{ background: 'transparent' }} />
-                            <Text strong style={{ fontSize: 12, color: token.colorText, maxWidth: 75 }} ellipsis>
-                                {match.Teams?.[1]?.name}
-                            </Text>
-                        </Flex>
-                    </Flex>
-                </Space>
-            </Card>
-        );
-    }
+    const { label, time, soon } = getMatchTimeInfo(match.date);
+    const [a, b] = match.Teams || [];
+    const Tag = onClick ? 'button' : 'div';
+    const props = onClick ? { type: 'button', onClick } : {};
 
     return (
-        <Card
-            hoverable
-            onClick={onClick}
-            styles={{ body: { padding: `${token.paddingXS}px ${token.paddingMD}px`, display: 'flex', alignItems: 'center' } }}
-            style={{
-                background: token.colorBgContainer,
-                border: `1px solid ${token.colorBorderSecondary}`,
-                borderLeft: `3px solid ${timeInfo.color}`,
-                borderRadius: token.borderRadiusLG,
-                flexShrink: 0,
-                minWidth: 240,
-            }}
+        <Tag
+            {...props}
+            className={cx(
+                'pg-card pg-focus relative flex min-h-[54px] w-[220px] shrink-0 p-0 text-left font-body shadow-hard-sm',
+                onClick && 'pg-card-hover cursor-pointer',
+            )}
         >
-            <Space split={<Divider type="vertical" style={{ borderColor: token.colorSplit, height: 30 }} />}>
-                {/* Left Col: Badge status / time */}
-                <Space direction="vertical" size={0} align="center" style={{ minWidth: 60 }}>
-                    <Text style={{
-                        fontSize: 10,
-                        fontWeight: 800,
-                        color: timeInfo.color,
-                        letterSpacing: '0.05em'
-                    }}>
-                        {timeInfo.label}
-                    </Text>
-                    <Text style={{
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: isLive ? liveColor : token.colorText
-                    }}>
-                        {timeInfo.time}
-                    </Text>
-                </Space>
-
-                {/* Right Col: Teams names & logos */}
-                <Space align="center" size={8}>
-                    <Space size={6} align="center">
-                        <Avatar src={match.Teams?.[0]?.logo_url} size={20} shape="square" style={{ background: 'transparent' }} />
-                        <Text strong style={{ fontSize: 13, color: token.colorText }}>{match.Teams?.[0]?.name}</Text>
-                    </Space>
-                    <Text type="secondary" style={{ fontSize: 11, fontWeight: 500 }}>vs</Text>
-                    <Space size={6} align="center">
-                        <Avatar src={match.Teams?.[1]?.logo_url} size={20} shape="square" style={{ background: 'transparent' }} />
-                        <Text strong style={{ fontSize: 13, color: token.colorText }}>{match.Teams?.[1]?.name}</Text>
-                    </Space>
-                </Space>
-            </Space>
-        </Card>
+            <span
+                className={cx(
+                    'absolute -top-3 left-1/2 flex -translate-x-1/2 -rotate-3 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 py-1 text-[11px] font-extrabold leading-none tabular-nums',
+                    isLive && 'bg-accent text-on-accent shadow-[2px_2px_0_var(--pg-shadow-b)]',
+                    !isLive && (soon ? 'bg-ink text-card' : 'bg-line text-ink'),
+                )}
+            >
+                {isLive
+                    ? <><span className="pg-live-dot size-1.5 bg-current" aria-hidden="true" />EN VIVO</>
+                    : `${label} · ${time}`}
+            </span>
+            <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5 px-2.5">
+                <MatchTeam team={a} />
+                <span className="pg-title shrink-0 text-[13px] leading-none text-primary-ink">VS</span>
+                <MatchTeam team={b} right />
+            </span>
+        </Tag>
     );
 }

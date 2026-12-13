@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Checkbox, Empty, Flex, Select, Skeleton, Tag, Tooltip, Typography } from 'antd';
-import { CheckOutlined, UndoOutlined } from '@ant-design/icons';
+import { Check, Undo2 } from 'lucide-react';
+import { Alert, Button, Checkbox, Empty, Select, Skeleton, Tag, Text, Tooltip, cx } from '../ui';
 import { API } from '../../services/api';
 import { showAlert } from './AlertInfo';
-
-const { Text } = Typography;
 
 /**
  * Corregir las preguntas de texto libre.
@@ -85,7 +83,6 @@ export default function QuestionCorrection() {
     if (questions.length === 0) {
         return (
             <Empty
-                style={{ padding: 32 }}
                 description="No hay preguntas de texto libre. Créalas en la pestaña Preguntas eligiendo «Texto libre»."
             />
         );
@@ -98,120 +95,107 @@ export default function QuestionCorrection() {
     const winners = groups.filter(g => checked.has(g.key)).reduce((n, g) => n + g.count, 0);
 
     return (
-        <div style={{ padding: '4px 8px 16px', maxWidth: 820 }}>
-            <Flex vertical gap={16}>
-                <Select
-                    id="question-correction-select"
-                    aria-label="Pregunta que corregir"
-                    value={selectedId}
-                    onChange={setSelectedId}
-                    options={options}
-                    showSearch
-                    optionFilterProp="label"
-                    style={{ width: '100%' }}
+        <div className="flex max-w-[820px] flex-col gap-4">
+            <Select
+                searchable
+                id="question-correction-select"
+                aria-label="Pregunta que corregir"
+                value={selectedId}
+                // Al borrar lo escrito llega null: se sigue con la que había.
+                onChange={id => { if (id !== null) setSelectedId(id); }}
+                options={options}
+            />
+
+            {detail.status === 'loading' && <Skeleton lines={5} />}
+
+            {detail.status === 'error' && (
+                <Alert
+                    tone="danger"
+                    title="No se pudieron cargar las respuestas"
+                    action={<Button size="sm" className="pointer-coarse:min-h-11" onClick={() => loadGroups(selectedId)}>Reintentar</Button>}
                 />
+            )}
 
-                {detail.status === 'loading' && <Skeleton active paragraph={{ rows: 5 }} />}
+            {detail.status === 'ready' && (
+                <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Text strong className="text-[15px]">{question.text}</Text>
+                        <Tag tone={settled ? 'success' : 'info'}>{settled ? 'Corregida' : 'Sin corregir'}</Tag>
+                    </div>
 
-                {detail.status === 'error' && (
-                    <Alert
-                        type="error"
-                        showIcon
-                        message="No se pudieron cargar las respuestas"
-                        action={<Button size="small" onClick={() => loadGroups(selectedId)}>Reintentar</Button>}
-                    />
-                )}
-
-                {detail.status === 'ready' && (
-                    <>
-                        <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
-                            <Text strong style={{ fontSize: 15 }}>{question.text}</Text>
-                            <Tag color={settled ? 'success' : 'processing'} style={{ margin: 0 }}>
-                                {settled ? 'Corregida' : 'Sin corregir'}
-                            </Tag>
-                        </Flex>
-
-                        {groups.length === 0 ? (
-                            <Empty description="Nadie ha respondido todavía." />
-                        ) : (
-                            <Flex vertical gap={8}>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                    {totalAnswers} respuestas en {groups.length} grupos. Marca las que valen.
-                                </Text>
-                                {groups.map(g => (
-                                    <Flex
-                                        key={g.key}
-                                        align="center"
-                                        justify="space-between"
-                                        wrap="wrap"
-                                        gap={8}
-                                        style={{
-                                            padding: '8px 12px',
-                                            borderRadius: 8,
-                                            border: `1px solid ${checked.has(g.key) ? 'var(--success)' : 'rgba(var(--tint), 0.12)'}`,
-                                            background: checked.has(g.key) ? 'rgba(var(--success-rgb), 0.08)' : 'transparent',
-                                        }}
-                                    >
-                                        <Checkbox
-                                            id={`group-${g.key}`}
-                                            checked={checked.has(g.key)}
-                                            onChange={() => toggle(g.key)}
-                                            disabled={saving}
-                                        >
-                                            <Text strong>{g.label}</Text>
-                                            {g.variants.length > 1 && (
-                                                <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
-                                                    también: {g.variants.slice(1).join(' · ')}
-                                                </Text>
-                                            )}
-                                        </Checkbox>
-                                        <Flex align="center" gap={8}>
-                                            {g.similarTo && !checked.has(g.key) && (
-                                                <Tag color="gold" style={{ margin: 0 }}>¿parecida a «{g.similarTo}»?</Tag>
-                                            )}
-                                            <Tooltip title={g.users.join(', ')}>
-                                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                                    {g.count} {g.count === 1 ? 'persona' : 'personas'}
-                                                </Text>
-                                            </Tooltip>
-                                        </Flex>
-                                    </Flex>
-                                ))}
-                            </Flex>
-                        )}
-
-                        <Flex justify="space-between" align="center" wrap="wrap" gap={12}>
-                            <Text type="secondary" style={{ fontSize: 12 }}>
-                                {acceptedLabels.length
-                                    ? `Aciertan ${winners} de ${totalAnswers}.`
-                                    : 'Sin ninguna marcada, la pregunta se cierra como «nadie la acertó».'}
+                    {groups.length === 0 ? (
+                        <Empty description="Nadie ha respondido todavía." />
+                    ) : (
+                        <div className="flex flex-col gap-2">
+                            <Text tone="soft" size="xs">
+                                {totalAnswers} respuestas en {groups.length} grupos. Marca las que valen.
                             </Text>
-                            <Flex gap={8}>
-                                {settled && (
-                                    <Button
-                                        icon={<UndoOutlined />}
-                                        disabled={saving}
-                                        onClick={() => save({ reopen: true }, 'Pregunta reabierta: puntos devueltos')}
-                                    >
-                                        Reabrir
-                                    </Button>
-                                )}
-                                <Button
-                                    type="primary"
-                                    icon={<CheckOutlined />}
-                                    loading={saving}
-                                    onClick={() => save(
-                                        { accepted_answers: acceptedLabels },
-                                        settled ? 'Corrección actualizada' : 'Pregunta corregida: puntos repartidos'
+                            {groups.map(g => (
+                                <div
+                                    key={g.key}
+                                    className={cx(
+                                        'flex flex-wrap items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2 pointer-coarse:min-h-12',
+                                        checked.has(g.key) ? 'border-success bg-success/10' : 'border-line',
                                     )}
                                 >
-                                    {settled ? 'Guardar corrección' : 'Corregir y repartir puntos'}
+                                    <Checkbox
+                                        checked={checked.has(g.key)}
+                                        onChange={() => toggle(g.key)}
+                                        disabled={saving}
+                                    >
+                                        <Text strong>{g.label}</Text>
+                                        {g.variants.length > 1 && (
+                                            <Text tone="soft" size="xs" className="ml-2">
+                                                también: {g.variants.slice(1).join(' · ')}
+                                            </Text>
+                                        )}
+                                    </Checkbox>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {g.similarTo && !checked.has(g.key) && (
+                                            <Tag tone="warning">¿parecida a «{g.similarTo}»?</Tag>
+                                        )}
+                                        <Tooltip title={g.users.join(', ')}>
+                                            <span tabIndex={0} className="pg-focus rounded-[6px] text-xs text-ink-soft">
+                                                {g.count} {g.count === 1 ? 'persona' : 'personas'}
+                                            </span>
+                                        </Tooltip>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <Text tone="soft" size="xs">
+                            {acceptedLabels.length
+                                ? `Aciertan ${winners} de ${totalAnswers}.`
+                                : 'Sin ninguna marcada, la pregunta se cierra como «nadie la acertó».'}
+                        </Text>
+                        <div className="flex flex-wrap gap-3">
+                            {settled && (
+                                <Button
+                                    icon={<Undo2 size={16} />}
+                                    disabled={saving}
+                                    onClick={() => save({ reopen: true }, 'Pregunta reabierta: puntos devueltos')}
+                                >
+                                    Reabrir
                                 </Button>
-                            </Flex>
-                        </Flex>
-                    </>
-                )}
-            </Flex>
+                            )}
+                            <Button
+                                variant="primary"
+                                icon={<Check size={16} />}
+                                loading={saving}
+                                onClick={() => save(
+                                    { accepted_answers: acceptedLabels },
+                                    settled ? 'Corrección actualizada' : 'Pregunta corregida: puntos repartidos'
+                                )}
+                            >
+                                {settled ? 'Guardar corrección' : 'Corregir y repartir puntos'}
+                            </Button>
+                        </div>
+                    </div>
+                </>
+            )}
         </div>
     );
 }

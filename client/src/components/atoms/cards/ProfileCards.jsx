@@ -1,13 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Empty, Skeleton, Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
-import { CardEmblem } from './CardArt';
-import { RARITY_LABEL, playEffectText } from '../../../utils/cards';
-import '../css/cards.css';
-
-const { Text } = Typography;
+import { CardFace } from './CardArt';
+import { playEffectText } from '../../../utils/cards';
+import { Button, Card, Empty, Skeleton, Text } from '../../ui';
 
 /** Las cartas de una mano agrupadas por tipo; la gratis, aparte (solo vale en su jornada). */
 function group(hand) {
@@ -33,7 +30,7 @@ export default function ProfileCards() {
     const load = useCallback(async () => {
         try {
             const shop = await API.get('/shop');
-            const hands = await Promise.all(shop.cardLeagues.map(l =>
+            const hands = await Promise.all((shop.cardLeagues || []).map(l =>
                 API.get(`/cards/hand/${l.id}`).then(h => ({ league: l, hand: h.hand || [], plays: h.plays || [], perRound: h.effectsPerRound ?? 2 })).catch(() => null)));
             setLeagues(hands.filter(Boolean));
         } catch {
@@ -44,53 +41,53 @@ export default function ProfileCards() {
 
     useEffect(() => { load(); }, [load]);
 
-    if (!leagues) return <Card><Skeleton active paragraph={{ rows: 6 }} /></Card>;
+    if (!leagues) return <Card><Skeleton lines={6} /></Card>;
     if (leagues.length === 0) {
         return (
             <Card>
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Ahora mismo no juegas ninguna liga con cartas." />
+                <Empty description="Ahora mismo no juegas ninguna liga con cartas." />
             </Card>
         );
     }
 
     return (
-        <div className="pcards">
+        <div className="flex flex-col gap-5">
             {leagues.map(({ league, hand, plays, perRound }) => {
                 const slots = group(hand);
                 const free = slots.find(s => s.free);
                 return (
                     <Card
                         key={league.id}
-                        className="shop-section"
                         title={league.name}
-                        extra={<Text type="secondary" style={{ fontSize: 12 }}>{hand.length} {hand.length === 1 ? 'carta' : 'cartas'}</Text>}
+                        extra={<Text tone="soft" size="xs">{hand.length} {hand.length === 1 ? 'carta' : 'cartas'}</Text>}
                     >
-                        <p className="cards-note" style={{ margin: '0 0 12px' }}>
+                        <p className="cards-note m-0 mb-4">
                             Puedes jugar {perRound} cartas por jornada (el Chivato aparte) y cada una, una vez por jornada.
                             {free && <> Tu <b>{free.info.label}</b> gratis es de la jornada {free.info.round?.order ?? '?'}: si no la juegas ahí, caduca.</>}
                         </p>
 
                         {slots.length === 0 ? (
-                            <Text type="secondary" style={{ fontSize: 12.5 }}>Sin cartas. Envía una jornada completa para ganar una, o cómpralas en la tienda.</Text>
+                            <Text tone="soft" size="sm">Sin cartas. Envía una jornada completa para ganar una, o cómpralas en la tienda.</Text>
                         ) : (
-                            <div className="pcards-grid">
+                            <div className="grid grid-cols-3 gap-3 sm:grid-cols-[repeat(auto-fill,160px)] sm:gap-4">
                                 {slots.map(s => (
-                                    <div key={s.id} className={`card-tile static rar-${s.info.rarity}`} title={s.info.description}>
-                                        <span className="card-rar">
-                                            <span>{s.free ? `Gratis · J${s.info.round?.order ?? '?'}` : RARITY_LABEL[s.info.rarity] || ''}</span>
-                                            {s.count > 1 ? <span className="card-count">×{s.count}</span> : <span className="card-gem" />}
-                                        </span>
-                                        <CardEmblem cardKey={s.info.key} />
-                                        <b>{s.info.label}</b>
-                                        <p>{s.info.short || s.info.description}</p>
-                                    </div>
+                                    <CardFace
+                                        key={s.id}
+                                        cardKey={s.info.key}
+                                        rarity={s.info.rarity}
+                                        label={s.info.label}
+                                        text={s.info.short || s.info.description}
+                                        title={s.info.description}
+                                        tag={s.free ? `Gratis · J${s.info.round?.order ?? '?'}` : undefined}
+                                        count={s.count}
+                                    />
                                 ))}
                             </div>
                         )}
 
                         {plays.length > 0 && (
                             <>
-                                <div className="cards-sub" style={{ marginTop: 16 }}>Lo que has jugado</div>
+                                <h4 className="cards-sub mt-6">Lo que has jugado</h4>
                                 <div className="plays">
                                     {plays.slice(0, 8).map(p => {
                                         const e = playEffectText(p);
@@ -113,8 +110,8 @@ export default function ProfileCards() {
                             </>
                         )}
 
-                        <div style={{ marginTop: 14 }}>
-                            <Button type="primary" ghost size="small" onClick={() => nav('/predictions')}>Jugar en Predicciones</Button>
+                        <div className="mt-4">
+                            <Button onClick={() => nav('/predictions')}>Jugar en Predicciones</Button>
                         </div>
                     </Card>
                 );

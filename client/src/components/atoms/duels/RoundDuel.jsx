@@ -1,15 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Avatar, Button, Modal, Popconfirm, Segmented, Select, Typography } from 'antd';
-import { UserOutlined } from '@ant-design/icons';
 import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
 import { refreshCoins } from '../../../hooks/useCoins';
 import { useTheme } from '../../../context/ThemeContext';
 import { CoinIcon } from '../CoinBalance';
+import { Avatar, Button, Modal, Popconfirm, Segmented, Select, Tag, cx } from '../../ui';
 import { duelSound } from './duelSound';
 import '../css/duels.css';
-
-const { Text } = Typography;
 
 /** Aviso para que las demás piezas (Inicio, el aviso a pantalla completa) se pongan al día. */
 export const DUELS_EVENT = 'pachanga:duels-updated';
@@ -21,6 +18,8 @@ export const stakeText = (d) => (d.stake_kind === 'points'
     : `${d.stake} pachanguitas`);
 
 const roundName = (r) => r?.name || (r?.order ? `Jornada ${r.order}` : 'la jornada');
+
+const LABEL = 'text-xs font-bold text-ink-soft';
 
 /** La bandera blanca: rendirse antes de empezar. */
 export const WhiteFlag = () => (
@@ -39,7 +38,7 @@ export const Swords = () => (
 );
 
 /**
- * Tu duelo de la jornada, en Inicio, debajo de tus cartas: el marcador si lo tienes,
+ * Tu duelo de la jornada, en la tarjeta de arriba de Inicio: el marcador si lo tienes,
  * los retos que te esperan y el botón para retar a alguien.
  *
  * Las reglas las pone el servidor (server/utils/duels.js): un duelo por jornada, se
@@ -136,7 +135,7 @@ export default function RoundDuel({ league, round }) {
         setOpen(false);
     }, 'Reto enviado. Le saldrá al entrar a la web.');
 
-    const face = (u, size = 28) => <Avatar size={size} src={getAvatarSrc(u?.logo_url)} icon={<UserOutlined />} />;
+    const face = (u, size = 28) => <Avatar size={size} src={getAvatarSrc(u?.logo_url)} />;
     const cur = data.current;
     const incoming = data.incoming || [];
 
@@ -144,19 +143,16 @@ export default function RoundDuel({ league, round }) {
     if (!cur && !incoming.length && !data.canChallenge) return null;
 
     return (
-        <div className="round-duel">
-            <div className="rd-head">
-                <span className="rd-title"><Swords /> Duelo · {cur?.round ? roundName(cur.round) : round.name}</span>
-                {cur && <span className={`rd-stake ${cur.stake_kind}`}>{cur.stake_kind === 'coins' && <CoinIcon size={12} />}{stakeText(cur)} en juego</span>}
-            </div>
+        <section className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3.5 pt-3 text-[13px] text-ink-soft" aria-label="Duelo de la jornada">
+            <h3 className="pg-title flex items-center gap-2 text-[15px] text-ink"><Swords /> Duelo</h3>
 
             {incoming.map(d => (
-                <div key={d.id} className="rd-incoming">
+                <div key={d.id} className="flex flex-[1_1_300px] flex-wrap items-center gap-x-2.5 gap-y-2">
                     {face(d.challenger)}
-                    <span className="rd-incoming-text">
-                        <b>{d.challenger?.username}</b> te reta en la {roundName(d.round)} · {stakeText(d)}
+                    <span className="min-w-0 flex-[1_1_150px]">
+                        <b className="text-ink">{d.challenger?.username}</b> te reta en la {roundName(d.round)} · {stakeText(d)}
                     </span>
-                    <span className="rd-actions">
+                    <span className="inline-flex flex-wrap items-center gap-2">
                         <button type="button" className="rd-cta sm" disabled={busy} onClick={() => { duelSound({ slamOnly: true }); act(() => API.post(`/duels/${d.id}/respond`, { accept: true }), '¡Duelo aceptado!'); }}>
                             <span className="rd-cta-ico" aria-hidden="true"><Swords /></span>
                             <span>Aceptar</span>
@@ -169,17 +165,15 @@ export default function RoundDuel({ league, round }) {
                 </div>
             ))}
 
-            {cur && cur.status === 'pending' && (
-                <div className="rd-pending">
-                    {cur.role === 'challenger' ? (
-                        <>
-                            <span>Has retado a <b>{cur.rival?.username}</b>: esperando respuesta. Si empieza la jornada sin contestar, caduca{cur.stake_kind === 'coins' ? ' y te devolvemos las pachanguitas' : ''}.</span>
-                            <Popconfirm title="¿Retirar el reto?" okText="Retirar" cancelText="No" onConfirm={() => act(() => API.delete(`/duels/${cur.id}`), 'Reto retirado')}>
-                                <Button size="small" disabled={busy}>Retirar</Button>
-                            </Popconfirm>
-                        </>
-                    ) : null}
-                </div>
+            {cur && cur.status === 'pending' && cur.role === 'challenger' && (
+                <>
+                    <span className="min-w-0 flex-[1_1_180px]" title={`Si empieza la jornada sin contestar, caduca${cur.stake_kind === 'coins' ? ' y te devolvemos las pachanguitas' : ''}.`}>
+                        Has retado a <b className="text-ink">{cur.rival?.username}</b>, {stakeText(cur)}: esperando respuesta.
+                    </span>
+                    <Popconfirm title="¿Retirar el reto?" okText="Retirar" cancelText="No" onConfirm={() => act(() => API.delete(`/duels/${cur.id}`), 'Reto retirado')}>
+                        <Button size="sm" className="ml-auto pointer-coarse:min-h-11" disabled={busy}>Retirar</Button>
+                    </Popconfirm>
+                </>
             )}
 
             {cur && ['accepted', 'resolved'].includes(cur.status) && (() => {
@@ -187,73 +181,73 @@ export default function RoundDuel({ league, round }) {
                 const his = cur.role === 'challenger' ? cur.rival : cur.challenger;
                 const myPts = cur.score ? (cur.role === 'challenger' ? cur.score.challenger : cur.score.rival) : 0;
                 const hisPts = cur.score ? (cur.role === 'challenger' ? cur.score.rival : cur.score.challenger) : 0;
-                let status = 'Gana quien más puntos haga en la jornada.';
+                let status = `${stakeText(cur)} en juego`;
                 let cls = '';
                 if (cur.status === 'resolved') {
                     if (!cur.winner_id) { status = cur.stake_kind === 'coins' ? 'Empate: cada uno recupera lo suyo.' : 'Empate: nadie gana nada.'; }
                     else if (cur.winner_id === mine?.id) { status = `¡Has ganado! +${cur.stake_kind === 'coins' ? cur.stake * 2 : cur.stake} ${cur.stake_kind === 'coins' ? 'pachanguitas' : 'puntos'}`; cls = 'won'; }
                     else { status = `Has perdido: −${cur.stake} ${cur.stake_kind === 'coins' ? 'pachanguitas' : cur.stake === 1 ? 'punto' : 'puntos'}`; cls = 'lost'; }
-                } else if (!cur.started) {
-                    status = 'Empieza con el primer partido de la jornada.';
                 }
                 return (
                     <>
-                        <div className="rd-score">
-                            <span className="rd-side">{face(mine, 32)}<b>{mine?.username}</b></span>
-                            <span className="rd-nums"><b>{myPts}</b><i>·</i><b>{hisPts}</b></span>
-                            <span className="rd-side right"><b>{his?.username}</b>{face(his, 32)}</span>
-                        </div>
-                        <div className={`rd-status ${cls}`}>{status}</div>
+                        <span className="inline-flex items-baseline gap-1.5 rounded-[9px] bg-accent px-2.5 py-0.5 font-title text-lg leading-tight text-on-accent tabular-nums">
+                            <span className="sr-only">Tú</span><span>{myPts}</span><span aria-hidden="true">·</span><span className="sr-only">{his?.username}</span><span>{hisPts}</span>
+                        </span>
+                        <span className="flex min-w-0 items-center gap-2">{face(his)}<b className="truncate text-sm text-ink">{his?.username}</b></span>
+                        <span className={cx('ml-auto', { won: 'font-bold text-success', lost: 'font-bold text-danger' }[cls])} title="Gana quien más puntos haga en la jornada.">{status}</span>
                     </>
                 );
             })()}
 
             {!cur && data.canChallenge && (
-                <div className="rd-empty">
-                    <span>Reta a alguien de la liga: quien haga más puntos en la jornada se lleva la apuesta.</span>
-                    <button type="button" className="rd-cta" onClick={openModal} disabled={!options.some(o => !o.disabled)}>
+                <>
+                    {!incoming.length && <span className="min-w-0 flex-[1_1_150px]">Quien haga más puntos se lleva la apuesta.</span>}
+                    <button type="button" className="rd-cta sm ml-auto" onClick={openModal} disabled={!options.some(o => !o.disabled)}>
                         <span className="rd-cta-ico" aria-hidden="true"><Swords /></span>
                         <span>Retar a alguien</span>
                     </button>
-                </div>
+                </>
             )}
 
             <Modal
                 open={open}
+                onClose={() => setOpen(false)}
                 title="Retar a un duelo"
-                okText="Retar"
-                cancelText="Cancelar"
-                onCancel={() => setOpen(false)}
-                onOk={challenge}
-                okButtonProps={{ disabled: !rivalId, loading: busy }}
-                destroyOnHidden
+                icon={<Swords />}
+                footer={(
+                    <>
+                        <Button onClick={() => setOpen(false)}>Cancelar</Button>
+                        <Button variant="primary" onClick={challenge} disabled={!rivalId} loading={busy}>Retar</Button>
+                    </>
+                )}
             >
-                <div className="rd-form">
-                    <label>
-                        <span>¿A quién?</span>
-                        <Select value={rivalId} onChange={setRivalId} options={options} showSearch optionFilterProp="label" placeholder="Elige rival" />
-                    </label>
-                    <label>
-                        <span>¿Qué os jugáis?</span>
+                <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-1.5">
+                        <span className={LABEL}>¿A quién?</span>
+                        <Select value={rivalId} onChange={setRivalId} options={options} searchable placeholder="Elige rival" aria-label="¿A quién?" />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <span className={LABEL}>¿Qué os jugáis?</span>
                         <Segmented
                             block
+                            aria-label="¿Qué os jugáis?"
                             value={kind}
                             onChange={(v) => { setKind(v); setStake(data.stakes[v][0]); }}
                             options={[{ value: 'points', label: 'Puntos de liga' }, { value: 'coins', label: 'Pachanguitas' }]}
                         />
-                    </label>
-                    <label>
-                        <span>¿Cuánto?</span>
-                        <Segmented block value={stake} onChange={setStake} options={data.stakes[kind].map(n => ({ value: n, label: String(n) }))} />
-                    </label>
-                    <Text type="secondary" style={{ fontSize: 12.5 }}>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <span className={LABEL}>¿Cuánto?</span>
+                        <Segmented block aria-label="¿Cuánto?" value={stake} onChange={setStake} options={data.stakes[kind].map(n => ({ value: n, label: String(n) }))} />
+                    </div>
+                    <p className="m-0 text-[13px] text-ink-soft">
                         {kind === 'points'
                             ? `Quien haga más puntos en la ${round.name} le quita ${stake} ${stake === 1 ? 'punto' : 'puntos'} al otro. Los puntos pasan de uno a otro: el total de la liga no cambia.`
                             : `Pones ${stake} pachanguitas ahora y tu rival otras ${stake} al aceptar. Quien haga más puntos en la ${round.name} se lleva las ${stake * 2}. Con empate, cada uno recupera las suyas.`}
                         {' '}Un duelo por jornada; si no contesta antes del primer partido, caduca.
-                    </Text>
+                    </p>
                 </div>
             </Modal>
-        </div>
+        </section>
     );
 }

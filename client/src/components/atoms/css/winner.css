@@ -1,0 +1,20 @@
+/* CELEBRACIÓN DEL GANADOR: el confeti y el trofeo que flota. Con movimiento reducido no
+   hay confeti (son piezas sueltas a medio caer) y el trofeo se queda quieto. */
+
+.wc-piece { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .wc-piece {
+    display: block; position: absolute; top: -20px; left: var(--x);
+    width: var(--w); height: var(--h); border-radius: var(--r);
+    background: var(--c); opacity: 0; pointer-events: none;
+    animation: wc-fall var(--dur) var(--delay) ease-in infinite;
+  }
+  .wc-float { animation: wc-float 3s ease-in-out infinite; }
+}
+
+@keyframes wc-fall {
+  0% { transform: translateY(-20px) rotate(var(--rot-start)) translateX(0); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(var(--rot-end)) translateX(var(--sway)); opacity: 0; }
+}
+@keyframes wc-float { 0%, 100% { transform: none; } 50% { transform: translateY(-18px); } }

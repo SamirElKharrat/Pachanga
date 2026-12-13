@@ -1,20 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, Empty, Popconfirm, Select, Skeleton, Space, Typography } from 'antd';
-import { ThunderboltOutlined } from '@ant-design/icons';
+import { Zap } from 'lucide-react';
+import { Button, Card, Empty, Popconfirm, Select, Skeleton } from '../../ui';
 import { API } from '../../../services/api';
 import { showAlert } from '../AlertInfo';
 import { isRoundAim, matchName, matchStarted, needsTarget, playEffectText, RARITY_LABEL } from '../../../utils/cards';
 import { CardEmblem } from './CardArt';
+import { holoPointer } from './holo';
 import '../css/cards.css';
-
-const { Text } = Typography;
 
 /** El reparto de votos que enseña el Chivato. */
 function Share({ share, match }) {
     if (!share) return null;
     const teams = match?.Teams || [];
     return (
-        <div className="share" aria-label="Reparto de votos">
+        <div className="share" role="group" aria-label="Reparto de votos">
             {teams.map(team => {
                 const n = share.byTeam?.[team.id] || 0;
                 const pct = share.total ? Math.round((n / share.total) * 100) : 0;
@@ -147,18 +146,12 @@ export default function CardHand({ league, round }) {
 
     return (
         <Card
-            className="cards-panel"
-            title={
-                <Space>
-                    <ThunderboltOutlined />
-                    <span>Tus cartas</span>
-                </Space>
-            }
-            extra={hand && <Text type="secondary" style={{ fontSize: 12 }}>{total} {total === 1 ? 'carta' : 'cartas'} en la mano</Text>}
+            title={<span className="inline-flex items-center gap-2"><Zap size={16} aria-hidden="true" />Tus cartas</span>}
+            extra={hand && <span className="text-xs text-ink-soft">{total} {total === 1 ? 'carta' : 'cartas'} en la mano</span>}
         >
-            <Skeleton loading={loading && !hand} active paragraph={{ rows: 3 }}>
+            <Skeleton loading={loading && !hand}>
                 {!hand ? (
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No se pudieron cargar tus cartas" />
+                    <Empty compact description="No se pudieron cargar tus cartas" />
                 ) : (
                     <>
                         {/* Lo que te queda esta jornada, una sola vez y no en cada carta */}
@@ -184,6 +177,7 @@ export default function CardHand({ league, round }) {
                                         aria-pressed={selected === s.id}
                                         disabled={Boolean(why) || busy}
                                         title={why || c.description}
+                                        {...(c.rarity === 'leg' && !why ? holoPointer : {})}
                                         onClick={() => { setSelected(selected === s.id ? null : s.id); setMatchId(s.matchCard ? c.match?.id ?? null : null); setTargetId(null); }}
                                     >
                                         <span className="card-rar">
@@ -200,10 +194,11 @@ export default function CardHand({ league, round }) {
 
                         {card && (
                             <div className="card-play-form">
-                                <span className="cards-note"><b style={{ color: 'var(--text)' }}>{card.label}:</b> {card.description}</span>
+                                <span className="cards-note"><b>{card.label}:</b> {card.description}</span>
                                 {!isRoundAim(card.aim) && (
                                     <Select
                                         placeholder="¿En qué partido?"
+                                        aria-label="¿En qué partido?"
                                         value={matchId}
                                         onChange={setMatchId}
                                         disabled={card.source === 'match'}
@@ -215,17 +210,17 @@ export default function CardHand({ league, round }) {
                                 {needsTarget(card.aim) && (
                                     <Select
                                         placeholder="¿A quién?"
+                                        aria-label="¿A quién?"
                                         value={targetId}
                                         onChange={setTargetId}
-                                        showSearch
-                                        optionFilterProp="label"
+                                        searchable
                                         options={rivals}
                                     />
                                 )}
                                 {isRoundAim(card.aim) && (
-                                    <Text type="secondary" style={{ fontSize: 12 }}>Se aplica a toda la {round.name}.</Text>
+                                    <span className="cards-note">Se aplica a toda la {round.name}.</span>
                                 )}
-                                <Space>
+                                <div className="flex flex-wrap gap-2">
                                     <Popconfirm
                                         title={`¿Jugar ${card.label}?`}
                                         description="Una carta jugada no se puede retirar."
@@ -234,21 +229,21 @@ export default function CardHand({ league, round }) {
                                         onConfirm={submit}
                                         disabled={!ready || busy}
                                     >
-                                        <Button type="primary" disabled={!ready} loading={busy}>Jugar {card.label}</Button>
+                                        <Button variant="primary" disabled={!ready} loading={busy}>Jugar {card.label}</Button>
                                     </Popconfirm>
-                                    <Button onClick={() => setSelected(null)}>Cancelar</Button>
-                                </Space>
+                                    <Button variant="ghost" onClick={() => setSelected(null)}>Cancelar</Button>
+                                </div>
                             </div>
                         )}
 
                         {share && (
                             <div className="card-play-form">
-                                <span className="cards-sub" style={{ margin: 0 }}>Chivato · {matchName(matches.find(m => m.id === share.matchId))}</span>
+                                <span className="cards-sub m-0">Chivato · {matchName(matches.find(m => m.id === share.matchId))}</span>
                                 <Share share={share} match={matches.find(m => m.id === share.matchId)} />
                             </div>
                         )}
 
-                        <div className="cards-sub" style={{ marginTop: 16 }}>En esta jornada</div>
+                        <div className="cards-sub mt-4">En esta jornada</div>
                         {roundPlays.length === 0 ? (
                             <span className="cards-note">Aún no has jugado ninguna carta en la {round?.name}.</span>
                         ) : (

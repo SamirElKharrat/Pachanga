@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Select, Table, Typography, Alert, message } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { RefreshCw } from 'lucide-react';
+import { Alert, Button, Select, Table, Text, toast } from '../ui';
 import { API } from '../../services/api';
-
-const { Text } = Typography;
 
 /**
  * Rehacer las estadísticas de una temporada desde el panel.
@@ -42,22 +40,20 @@ function StatsRecalc() {
         try {
             const r = await API.post('/stats/recompute', { year });
             setResult(r);
-            message.success(`Estadísticas de ${year} rehechas en ${r.seconds} s`);
+            toast.success(`Estadísticas de ${year} rehechas en ${r.seconds} s`);
         } catch (error) {
             const detalle = error.response && error.response.data && error.response.data.error;
-            message.error(detalle || 'No se pudo recalcular');
+            toast.error(detalle || 'No se pudo recalcular');
         } finally {
             setRunning(false);
         }
     };
 
     return (
-        <div style={{ padding: '4px 8px 16px', maxWidth: 720 }}>
+        <div className="flex max-w-[720px] flex-col gap-5">
             <Alert
-                type="info"
-                showIcon
-                style={{ marginBottom: 18 }}
-                message="No mueve ningún punto"
+                tone="info"
+                title="No mueve ningún punto"
                 description={
                     'Rehace solo las tablas de estadísticas a partir de las predicciones y los '
                     + 'resultados que ya hay. Ni la clasificación ni los puntos de nadie cambian, '
@@ -65,35 +61,35 @@ function StatsRecalc() {
                 }
             />
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div className="flex flex-wrap items-center gap-3">
                 <Text strong>Temporada</Text>
                 <Select
+                    aria-label="Temporada"
                     value={year}
                     onChange={setYear}
-                    style={{ width: 120 }}
+                    className="w-[120px]"
                     disabled={running}
                     options={(years.length ? years : [year]).map(y => ({ value: y, label: String(y) }))}
                 />
-                <Button type="primary" icon={<ReloadOutlined />} loading={running} onClick={run}>
+                <Button variant="primary" icon={<RefreshCw size={16} />} loading={running} onClick={run}>
                     {running ? 'Recalculando…' : 'Recalcular estadísticas'}
                 </Button>
             </div>
 
             {result && (
-                <div style={{ marginTop: 20 }}>
-                    <Text type="secondary">
+                <div className="flex flex-col gap-2.5">
+                    <Text tone="soft">
                         {result.leagues.length} competiciones en {result.seconds} s
                     </Text>
                     <Table
-                        style={{ marginTop: 10 }}
-                        size="small"
-                        pagination={false}
-                        rowKey={(r) => r.leagueId}
-                        dataSource={result.leagues}
+                        size="sm"
+                        caption="Competiciones recalculadas"
+                        rowKey="leagueId"
+                        data={result.leagues}
                         columns={[
-                            { title: 'Competición', dataIndex: 'name' },
-                            { title: 'Jornadas', dataIndex: 'weeks', align: 'right', width: 100 },
-                            { title: 'Jugadores', dataIndex: 'players', align: 'right', width: 100 },
+                            { key: 'name', title: 'Competición', dataIndex: 'name' },
+                            { key: 'weeks', title: 'Jornadas', dataIndex: 'weeks', align: 'right', width: 100 },
+                            { key: 'players', title: 'Jugadores', dataIndex: 'players', align: 'right', width: 100 },
                         ]}
                     />
                 </div>

@@ -18,6 +18,7 @@ const PARTS = {
     banner_ionia: { n: 16, d: [5, 9] },
     banner_sombra: { n: 12, d: [4, 7] },
 };
+/** Colores fijos: un banner es un dibujo y se ve igual en todos los temas. */
 const CONFETTI = ['#f5d576', '#3b82f6', '#ef4444', '#10b981', '#a855f7', '#fbbf24'];
 
 /** Un número entre 0 y 1, siempre el mismo para (i, k): reparte sin que cambie al pintar. */
@@ -32,7 +33,7 @@ const Gear = () => (
 
 function pieces(id) {
     if (id === 'banner_nexo') {
-        return [<i key="b" className="ring b" />, <i key="a" className="ring" />, <i key="c" className="core" />];
+        return [<i key="b" className="nexo-ring b" />, <i key="a" className="nexo-ring" />, <i key="c" className="core" />];
     }
     if (id === 'banner_shurima') return [<i key="s" className="sun" />];
     if (id === 'banner_escenario') {
@@ -89,7 +90,7 @@ export function Banner({ id, still = false, className = '', style }) {
 
 /**
  * El banner que lleva puesto un jugador, de fondo (absoluto, ocupando su caja) con
- * un velo oscuro encima para que se lea lo que va delante. Nada si no lleva.
+ * un velo del color de la tarjeta encima para que se lea lo que va delante. Nada si no lleva.
  *
  * @param {Object} props
  * @param {number} [props.userId]

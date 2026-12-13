@@ -1,21 +1,18 @@
-import { Skeleton, Typography, theme } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { API } from '../../services/api';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { showAlert } from './AlertInfo';
 import MatchCard from './MatchCard';
-
-const { Text } = Typography;
+import { SkeletonBlock } from '../ui';
 
 /**
  * Component that displays a scrollable compact row of upcoming and live matches.
  * The server keeps match statuses current (scheduled → live → finished); this only reads them.
- * Fully styled using Ant Design components and Design Tokens.
- * 
+ * Con más de cuatro partidos, la fila es una marquesina continua que se para al
+ * pasar el ratón; con movimiento reducido no se mueve y se desplaza a mano.
+ *
  * @returns {React.ReactElement|null} The NextGames horizontal list or null if no games.
  */
 const NextGames = () => {
-    const { token } = theme.useToken();
     const [loading, setLoading] = useState(false);
     // Si ya se cargó una vez. El esqueleto solo se enseña la primera: en las siguientes
     // se deja lo que ya hay en pantalla mientras se refresca por detrás.
@@ -23,15 +20,6 @@ const NextGames = () => {
     const [nextGames, setNextGames] = useState([]);
     const location = useLocation();
     const nav = useNavigate();
-
-    // State to detect mobile devices responsively
-    const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
-
-    useEffect(() => {
-        const handler = () => setIsMobile(window.innerWidth < 768);
-        window.addEventListener('resize', handler);
-        return () => window.removeEventListener('resize', handler);
-    }, []);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -75,8 +63,8 @@ const NextGames = () => {
     // el aparecer y desaparecer al cambiar de pestaña.
     if (loading && !yaCargado) {
         return (
-            <div style={{ padding: `0 ${token.paddingMD}px`, marginTop: token.marginMD, marginBottom: token.marginMD }}>
-                <Skeleton.Button active block style={{ height: 60, borderRadius: token.borderRadiusLG }} />
+            <div className="my-4 px-4">
+                <SkeletonBlock className="h-[60px] w-full rounded-[14px]" />
             </div>
         );
     }
@@ -86,7 +74,6 @@ const NextGames = () => {
         <MatchCard
             key={`${keyPrefix}-${match.id}`}
             match={match}
-            isMobile={isMobile}
             onClick={() => {
                 if (match.status === 'live') {
                     window.open('https://www.twitch.tv/caedrel', '_blank');
@@ -101,76 +88,30 @@ const NextGames = () => {
     const duration = Math.max(25, nextGames.length * 8);
 
     return (
-        <div data-tour="next-games" style={{ padding: `0 ${token.paddingMD}px`, marginTop: token.marginMD, marginBottom: token.marginMD }}>
-            <style>{`
-                @keyframes nextGamesContinuousMarquee {
-                    0% {
-                        transform: translate3d(0, 0, 0);
-                    }
-                    100% {
-                        transform: translate3d(-50%, 0, 0);
-                    }
-                }
-                .next-games-marquee-wrapper {
-                    overflow: hidden;
-                    width: 100%;
-                    mask-image: linear-gradient(to right, transparent, black 1.5%, black 98.5%, transparent);
-                    -webkit-mask-image: linear-gradient(to right, transparent, black 1.5%, black 98.5%, transparent);
-                }
-                .next-games-marquee-track {
-                    display: flex;
-                    width: max-content;
-                    animation: ${isAnimated ? `nextGamesContinuousMarquee ${duration}s linear infinite` : 'none'};
-                    will-change: transform;
-                }
-                .next-games-marquee-wrapper:hover .next-games-marquee-track,
-                .next-games-marquee-wrapper:active .next-games-marquee-track {
-                    animation-play-state: paused;
-                }
-                .next-games-group {
-                    display: flex;
-                    gap: ${token.marginSM}px;
-                    padding-right: ${token.marginSM}px;
-                }
-                .next-games-static-row {
-                    display: flex;
-                    gap: ${token.marginSM}px;
-                    overflow-x: auto;
-                    scrollbar-width: none;
-                    -ms-overflow-style: none;
-                }
-                .next-games-static-row::-webkit-scrollbar {
-                    display: none;
-                    width: 0;
-                    height: 0;
-                }
-            `}</style>
-
-            <Text strong style={{
-                display: 'block',
-                fontSize: 11,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                color: token.colorTextSecondary,
-                letterSpacing: '0.08em',
-                marginBottom: token.marginXS
-            }}>
+        <div data-tour="next-games" className="my-4 px-4">
+            <span className="mb-2 block text-[11px] font-bold uppercase tracking-[0.08em] text-ink-soft">
                 Próximos Partidos
-            </Text>
+            </span>
 
+            {/* El margen negativo con relleno deja sitio a la tarjeta cuando se levanta con el
+                ratón y a la pegatina «EN VIVO»: si no, el recorte de la fila les comía el borde. */}
             {isAnimated ? (
-                <div className="next-games-marquee-wrapper">
-                    <div className="next-games-marquee-track">
-                        <div className="next-games-group">
+                <div className="group -mx-1.5 -mt-2 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_1.5%,black_98.5%,transparent)] motion-reduce:overflow-x-auto">
+                    {/* Dos copias seguidas y la pista se desplaza la mitad: el bucle no tiene costura. */}
+                    <div
+                        className="pg-marquee flex w-max animate-[pg-marquee_var(--marquee-dur)_linear_infinite] pb-1.5 pt-[18px] will-change-transform group-hover:[animation-play-state:paused] group-active:[animation-play-state:paused] motion-reduce:animate-none"
+                        style={{ '--marquee-dur': `${duration}s` }}
+                    >
+                        <div className="flex gap-3 pr-3">
                             {nextGames.map((match) => renderMatchCard(match, 'g1'))}
                         </div>
-                        <div className="next-games-group" aria-hidden="true">
+                        <div className="flex gap-3 pr-3 motion-reduce:hidden" aria-hidden="true" inert>
                             {nextGames.map((match) => renderMatchCard(match, 'g2'))}
                         </div>
                     </div>
                 </div>
             ) : (
-                <div className="next-games-static-row">
+                <div className="-mx-1.5 -mt-2 flex gap-3 overflow-x-auto p-1.5 pt-[18px] [scrollbar-width:none]">
                     {nextGames.map((match) => renderMatchCard(match, 'static'))}
                 </div>
             )}

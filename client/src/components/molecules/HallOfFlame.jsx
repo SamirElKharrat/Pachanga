@@ -1,15 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Typography, Avatar, Skeleton, Modal, Form, Input, Select, DatePicker, Button, Popconfirm, theme } from 'antd';
-import { UserOutlined, PlusOutlined, CloseOutlined } from '@ant-design/icons';
+import { ArrowRight, Crown, Flame, Plus, X } from 'lucide-react';
+import dayjs from 'dayjs';
 import { API } from '../../services/api';
 import { useTheme as useAppTheme } from '../../context/ThemeContext';
 import { showAlert } from '../atoms/AlertInfo';
-import dayjs from 'dayjs';
-import './css/HallOfFlame.css';
+import { Avatar, Button, DateInput, Empty, Field, Input, Modal, Popconfirm, Select, Skeleton, StickerTitle, cx } from '../ui';
 import { CosmeticFrame, CosmeticName, CosmeticTitle } from '../atoms/cosmetics/Cosmetic';
-
-const { Title, Text } = Typography;
 
 const getSubtitle = (wins) => {
     if (wins >= 10) return 'Leyenda de la Pachanga';
@@ -18,6 +15,28 @@ const getSubtitle = (wins) => {
     if (wins >= 2) return 'Campeón';
     return 'Primer Trofeo';
 };
+
+const winsText = (wins) => `${wins} ${wins === 1 ? 'victoria' : 'victorias'}`;
+
+/** El lado del avatar lo pone `--av`, que cambia con el ancho de pantalla. */
+const FLUID_AVATAR = { width: 'var(--av)', height: 'var(--av)' };
+
+/** El podio, de izquierda a derecha: segundo, primero y tercero. */
+const PODIUM = [
+    { place: 2, avatar: '[--av:56px] sm:[--av:76px]', ring: 'border-rank-2', base: 'h-[76px] bg-rank-2 sm:h-[105px]' },
+    { place: 1, avatar: '[--av:76px] sm:[--av:104px]', ring: 'border-rank-1', base: 'h-[106px] bg-rank-1 sm:h-[150px]' },
+    { place: 3, avatar: '[--av:56px] sm:[--av:76px]', ring: 'border-rank-3', base: 'h-[54px] bg-rank-3 sm:h-[75px]' },
+];
+
+const WINS_TAG = 'whitespace-nowrap rounded-chip bg-tag px-2.5 py-0.5 text-xs font-extrabold text-tag-ink tabular-nums';
+const ICON_BUTTON = 'pg-focus grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent text-danger hover:bg-danger/15 pointer-coarse:size-11';
+
+/** La corona del campeón, con contorno de tinta para que se vea en cualquier tema. */
+const CrownMark = ({ size, className }) => (
+    <Crown size={size} aria-hidden="true" className={cx('absolute left-1/2 z-[2] -translate-x-1/2 -rotate-6 fill-rank-1 text-on-rank', className)} />
+);
+
+const emptyTrophy = (userId = null) => ({ user_id: userId, competition_name: '', date: dayjs().format('YYYY-MM-DD'), league_id: null });
 
 const HallOfFlame = () => {
     const [players, setPlayers] = useState([]);
@@ -32,9 +51,13 @@ const HallOfFlame = () => {
     const [isFormModalOpen, setIsFormModalOpen] = useState(false);
     const [isAdmin, setIsAdmin] = useState(false);
 
-    const [form] = Form.useForm();
+    const [form, setForm] = useState(emptyTrophy);
+    const [errors, setErrors] = useState({});
+    const setField = (key, value) => {
+        setForm(f => ({ ...f, [key]: value }));
+        setErrors(e => ({ ...e, [key]: undefined }));
+    };
     const navigate = useNavigate();
-    const { token } = theme.useToken();
     const { getAvatarSrc } = useAppTheme();
 
     const fetchHallData = async () => {
@@ -97,27 +120,32 @@ const HallOfFlame = () => {
     };
 
     const openAddTrophyModal = (preselectedUserId = null) => {
-        form.resetFields();
-        if (preselectedUserId) {
-            form.setFieldsValue({ user_id: preselectedUserId });
-        }
+        setForm(emptyTrophy(preselectedUserId));
+        setErrors({});
         setIsFormModalOpen(true);
     };
 
-    const handleCreateTrophy = async (values) => {
+    const handleCreateTrophy = async (e) => {
+        e.preventDefault();
+        const found = {
+            user_id: form.user_id ? undefined : 'Selecciona un jugador',
+            competition_name: form.competition_name ? undefined : 'Introduce el nombre de la competición',
+        };
+        setErrors(found);
+        if (found.user_id || found.competition_name) return;
         try {
             setSubmitting(true);
             const payload = {
-                user_id: values.user_id,
-                competition_name: values.competition_name,
-                league_id: values.league_id || null,
-                date: values.date ? values.date.toISOString() : new Date().toISOString()
+                user_id: form.user_id,
+                competition_name: form.competition_name,
+                league_id: form.league_id || null,
+                // El día elegido a la hora de ahora: a medianoche, en UTC sería el día anterior.
+                date: form.date ? dayjs(`${form.date}T${dayjs().format('HH:mm:ss')}`).toISOString() : new Date().toISOString()
             };
 
             await API.post('/hall/set', payload);
             showAlert('success', 'Trofeo añadido correctamente');
             setIsFormModalOpen(false);
-            form.resetFields();
 
             // Refresh Hall of Flame
             await fetchHallData();
@@ -129,8 +157,7 @@ const HallOfFlame = () => {
         }
     };
 
-    const handleDeleteTrophy = async (trophyId, e) => {
-        if (e) e.stopPropagation();
+    const handleDeleteTrophy = async (trophyId) => {
         try {
             await API.delete(`/hall/delete/${trophyId}`);
             showAlert('success', 'Trofeo eliminado correctamente');
@@ -158,359 +185,223 @@ const HallOfFlame = () => {
     };
 
     const first = players[0];
-    const second = players[1];
-    const third = players[2];
     const restPlayers = players.slice(3);
 
     return (
-        <div className="hof-container">
-            {/* ═══════════════════════════════════════════ */}
-            {/*                   HEADER                    */}
-            {/* ═══════════════════════════════════════════ */}
-            <div className="hof-header">
+        <div className="mx-auto max-w-[1050px] px-3 pb-16 pt-5 text-ink sm:px-5 sm:pt-6">
+            {/* ── Cabecera ── */}
+            <header className="relative mb-10 flex flex-col items-center gap-4 text-center sm:mb-12">
                 {isAdmin && (
-                    <button
-                        className="hof-header-admin-btn"
+                    <Button
+                        variant="primary"
+                        icon={<Plus size={16} />}
                         onClick={() => openAddTrophyModal()}
+                        className="md:absolute md:right-0 md:top-1"
                     >
-                        <PlusOutlined /> Añadir Trofeo
-                    </button>
+                        Añadir Trofeo
+                    </Button>
                 )}
-                <h1>
-                    <span>Hall of </span>
-                    <span className="hof-flame">Flame</span>
-                </h1>
-                <p>Palmarés de Campeones</p>
-            </div>
+                <StickerTitle as="h1" size="lg" className="sm:text-[40px]">
+                    Hall of <Flame aria-hidden="true" className="inline-block size-[0.85em] -translate-y-[0.08em] fill-shadow-b align-middle worlds:fill-[#e8461e]" /> Flame
+                </StickerTitle>
+                <p className="m-0 text-sm font-bold text-ink-soft">Palmarés de Campeones</p>
+            </header>
 
             {loading ? (
-                <Skeleton active paragraph={{ rows: 12 }} />
+                <Skeleton lines={12} />
             ) : (
                 <>
-                    {/* ═══════════════════════════════════════════ */}
-                    {/*               PODIUM TOP 3                  */}
-                    {/* ═══════════════════════════════════════════ */}
+                    {/* ── Podio ── */}
                     {players.length > 0 && (
-                        <div className="hof-podium-section">
-                            <div className="hof-podium">
-                                {/* 2nd Place */}
-                                {second && (
-                                    <div
-                                        className="hof-podium-slot second"
-                                        onClick={() => openPlayerDetails(second)}
+                        <section className="mx-auto mb-11 flex max-w-[620px] items-end justify-center gap-2 pt-6 sm:mb-14 sm:gap-4" aria-label="Podio">
+                            {PODIUM.map(({ place, avatar, ring, base }) => {
+                                const player = players[place - 1];
+                                if (!player) return null;
+                                return (
+                                    <button
+                                        key={player.id}
+                                        type="button"
+                                        onClick={() => openPlayerDetails(player)}
+                                        className="pg-focus flex min-w-0 max-w-[190px] flex-1 cursor-pointer flex-col items-center rounded-card border-0 bg-transparent p-0 text-center text-ink transition-transform hover:-translate-y-1.5 motion-reduce:transform-none motion-reduce:transition-none"
                                     >
-                                        <div className="hof-avatar-wrap">
-                                            <div className="hof-avatar">
-                                                <CosmeticFrame userId={second.id}>
-                                                    <Avatar src={getAvatarSrc(second.logo_url)} icon={<UserOutlined />} size={76} />
-                                                </CosmeticFrame>
-                                            </div>
-                                        </div>
-                                        <div className="hof-podium-name"><CosmeticName userId={second.id}>{second.username}</CosmeticName></div>
-                                        <CosmeticTitle userId={second.id} />
-                                        <div className="hof-podium-wins">
-                                            <span>{second.wins}</span> {second.wins === 1 ? 'victoria' : 'victorias'}
-                                        </div>
-                                        <div className="hof-podium-pedestal">2</div>
-                                    </div>
-                                )}
-
-                                {/* 1st Place */}
-                                {first && (
-                                    <div
-                                        className="hof-podium-slot first"
-                                        onClick={() => openPlayerDetails(first)}
-                                    >
-                                        <div className="hof-avatar-wrap">
-                                            <span className="hof-crown">👑</span>
-                                            <div className="hof-avatar">
-                                                <CosmeticFrame userId={first.id}>
-                                                    <Avatar src={getAvatarSrc(first.logo_url)} icon={<UserOutlined />} size={104} />
-                                                </CosmeticFrame>
-                                            </div>
-                                        </div>
-                                        <div className="hof-podium-name"><CosmeticName userId={first.id}>{first.username}</CosmeticName></div>
-                                        <CosmeticTitle userId={first.id} />
-                                        <div className="hof-podium-wins">
-                                            <span>{first.wins}</span> {first.wins === 1 ? 'victoria' : 'victorias'}
-                                        </div>
-                                        <div className="hof-podium-pedestal">1</div>
-                                    </div>
-                                )}
-
-                                {/* 3rd Place */}
-                                {third && (
-                                    <div
-                                        className="hof-podium-slot third"
-                                        onClick={() => openPlayerDetails(third)}
-                                    >
-                                        <div className="hof-avatar-wrap">
-                                            <div className="hof-avatar">
-                                                <CosmeticFrame userId={third.id}>
-                                                    <Avatar src={getAvatarSrc(third.logo_url)} icon={<UserOutlined />} size={76} />
-                                                </CosmeticFrame>
-                                            </div>
-                                        </div>
-                                        <div className="hof-podium-name"><CosmeticName userId={third.id}>{third.username}</CosmeticName></div>
-                                        <CosmeticTitle userId={third.id} />
-                                        <div className="hof-podium-wins">
-                                            <span>{third.wins}</span> {third.wins === 1 ? 'victoria' : 'victorias'}
-                                        </div>
-                                        <div className="hof-podium-pedestal">3</div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
+                                        <span className={cx('relative mb-3 inline-flex', avatar)}>
+                                            {place === 1 && <CrownMark size={38} className="-top-7" />}
+                                            <CosmeticFrame userId={player.id}>
+                                                <Avatar src={getAvatarSrc(player.logo_url)} style={FLUID_AVATAR} className={cx('border-4', ring)} />
+                                            </CosmeticFrame>
+                                        </span>
+                                        <b className="block max-w-full truncate text-[13px] sm:text-base"><CosmeticName userId={player.id}>{player.username}</CosmeticName></b>
+                                        <CosmeticTitle userId={player.id} />
+                                        <span className={cx(WINS_TAG, 'mb-3 mt-1.5')}>{winsText(player.wins)}</span>
+                                        <span className={cx('grid w-full place-items-center rounded-t-card border-2 border-edge font-title text-2xl text-on-rank sm:text-4xl', base)}>
+                                            <span className="sr-only">Puesto </span>{place}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </section>
                     )}
 
-                    {/* ═══════════════════════════════════════════ */}
-                    {/*             REST OF PALMARÉS                */}
-                    {/* ═══════════════════════════════════════════ */}
+                    {/* ── Resto del palmarés ── */}
                     {restPlayers.length > 0 && (
-                        <div>
-                            <div className="hof-rest-list">
-                                {restPlayers.map((player, index) => {
-                                    const rankNumber = index + 4;
-                                    const leaguesSummary = player.trophies
-                                        ?.map(t => t.competition_name)
-                                        .join(', ') || '';
-
-                                    return (
-                                        <div
-                                            key={player.id}
-                                            className="hof-rest-item"
-                                            onClick={() => openPlayerDetails(player)}
-                                        >
-                                            <div className="hof-rest-rank">{rankNumber}</div>
-                                            <div className="hof-rest-avatar">
-                                                <CosmeticFrame userId={player.id}>
-                                                    <Avatar src={getAvatarSrc(player.logo_url)} icon={<UserOutlined />} size={44} />
-                                                </CosmeticFrame>
-                                            </div>
-                                            <div className="hof-rest-info">
-                                                <div className="hof-rest-name"><CosmeticName userId={player.id}>{player.username}</CosmeticName> <CosmeticTitle userId={player.id} /></div>
-                                                <div className="hof-rest-leagues">{leaguesSummary}</div>
-                                            </div>
-                                            <div className="hof-rest-wins-badge">
-                                                {player.wins} {player.wins === 1 ? 'victoria' : 'victorias'}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
+                        <ul className="pg-card m-0 list-none divide-y divide-line overflow-hidden p-0" aria-label="Resto de campeones">
+                            {restPlayers.map((player, index) => (
+                                <li key={player.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => openPlayerDetails(player)}
+                                        className="pg-focus flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-3 py-3 text-left text-ink -outline-offset-2 hover:bg-raised sm:gap-4 sm:px-5"
+                                    >
+                                        <span className="grid size-7 shrink-0 place-items-center rounded-[6px] bg-raised text-xs font-extrabold tabular-nums">{index + 4}</span>
+                                        <CosmeticFrame userId={player.id}>
+                                            <Avatar src={getAvatarSrc(player.logo_url)} size={42} />
+                                        </CosmeticFrame>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="flex flex-wrap items-baseline gap-x-2">
+                                                <b className="max-w-full truncate text-[15px]"><CosmeticName userId={player.id}>{player.username}</CosmeticName></b>
+                                                <CosmeticTitle userId={player.id} />
+                                            </span>
+                                            <span className="block truncate text-xs text-ink-soft">
+                                                {player.trophies?.map(t => t.competition_name).join(', ') || ''}
+                                            </span>
+                                        </span>
+                                        <span className={WINS_TAG}>{winsText(player.wins)}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
                     )}
                 </>
             )}
 
-            {/* ═══════════════════════════════════════════ */}
-            {/*           PLAYER DETAIL MODAL              */}
-            {/* ═══════════════════════════════════════════ */}
-            <Modal
-                open={isPlayerModalOpen}
-                onCancel={() => setIsPlayerModalOpen(false)}
-                footer={null}
-                centered
-                width={540}
-                style={{ maxWidth: 'calc(100vw - 24px)', margin: '0 auto' }}
-                styles={{
-                    content: {
-                        background: token.colorBgContainer || 'var(--bg-surface-deep)',
-                        border: `1px solid ${token.colorBorder || 'rgba(var(--tint),0.08)'}`,
-                        borderRadius: 24,
-                        padding: 0,
-                        overflow: 'hidden'
-                    }
-                }}
-            >
+            {/* ── Detalle de un jugador ── */}
+            <Modal open={isPlayerModalOpen} onClose={() => setIsPlayerModalOpen(false)} title="Hall of Flame" icon={<Flame size={18} />} width={540}>
                 {selectedPlayer && (
-                    <div>
-                        <div className="hof-modal-header-player">
-                            {(selectedPlayer === first || selectedPlayer.wins >= 10) && (
-                                <span className="hof-modal-crown">👑</span>
-                            )}
-                            <div className="hof-modal-avatar">
+                    <>
+                        <div className="flex flex-col items-center gap-1.5 pt-6 text-center">
+                            <span className="relative mb-1 inline-flex">
+                                {(selectedPlayer === first || selectedPlayer.wins >= 10) && <CrownMark size={34} className="-top-6" />}
                                 <CosmeticFrame userId={selectedPlayer.id}>
-                                    <Avatar src={getAvatarSrc(selectedPlayer.logo_url)} icon={<UserOutlined />} size={96} />
+                                    <Avatar src={getAvatarSrc(selectedPlayer.logo_url)} size={96} className="border-4 border-rank-1" />
                                 </CosmeticFrame>
-                            </div>
-                            <h2 className="hof-modal-player-name"><CosmeticName userId={selectedPlayer.id}>{selectedPlayer.username}</CosmeticName></h2>
-                            <CosmeticTitle userId={selectedPlayer.id} style={{ fontSize: 12 }} />
-                            <div className="hof-modal-player-subtitle">
-                                {getSubtitle(selectedPlayer.wins)}
-                            </div>
+                            </span>
+                            <h3 className="pg-title max-w-full break-words text-2xl text-ink sm:text-3xl"><CosmeticName userId={selectedPlayer.id}>{selectedPlayer.username}</CosmeticName></h3>
+                            <CosmeticTitle userId={selectedPlayer.id} />
+                            <span className="pg-chip pg-tone-accent pg-chip-solid">{getSubtitle(selectedPlayer.wins)}</span>
                         </div>
 
-                        <div className="hof-modal-stats">
-                            <div className="hof-stat-box">
-                                <div className="hof-stat-value">{selectedPlayer.wins}</div>
-                                <div className="hof-stat-label">Victorias</div>
-                            </div>
-                            <div className="hof-stat-box">
-                                <div className="hof-stat-value">{selectedPlayer.winRate}%</div>
-                                <div className="hof-stat-label">Win Rate</div>
-                            </div>
-                        </div>
+                        <dl className="mb-5 mt-5 grid grid-cols-2 gap-3 text-center">
+                            {[['Victorias', selectedPlayer.wins], ['Win Rate', `${selectedPlayer.winRate}%`]].map(([label, value]) => (
+                                <div key={label} className="flex flex-col-reverse rounded-[12px] border-2 border-line bg-raised p-3">
+                                    <dt className="text-xs font-bold text-ink-soft">{label}</dt>
+                                    <dd className="m-0 font-title text-3xl tabular-nums">{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
 
                         {isAdmin && (
-                            <div className="hof-modal-add-trophy">
-                                <button
-                                    className="hof-modal-add-trophy-btn"
-                                    onClick={() => {
-                                        const uid = selectedPlayer.id;
-                                        setIsPlayerModalOpen(false);
-                                        openAddTrophyModal(uid);
-                                    }}
-                                >
-                                    <PlusOutlined /> Añadir Trofeo a este jugador
-                                </button>
-                            </div>
+                            <Button
+                                block
+                                icon={<Plus size={16} />}
+                                className="mb-5"
+                                onClick={() => {
+                                    const uid = selectedPlayer.id;
+                                    setIsPlayerModalOpen(false);
+                                    openAddTrophyModal(uid);
+                                }}
+                            >
+                                Añadir Trofeo a este jugador
+                            </Button>
                         )}
 
-                        <div className="hof-modal-conquests">
-                            <div className="hof-conquest-title">Historial de Conquistas</div>
-                            {selectedPlayer.trophies && selectedPlayer.trophies.length > 0 ? (
-                                selectedPlayer.trophies.map((trophy) => {
-                                    const hasLeague = Boolean(trophy.league_id);
-                                    return (
-                                        <div key={trophy.id} className="hof-conquest-item">
-                                            <div className="hof-conquest-dot" />
-                                            <span className="hof-conquest-name">
-                                                {hasLeague ? (
-                                                    <span
-                                                        className="hof-conquest-link"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setIsPlayerModalOpen(false);
-                                                            navigate(`/leagues/${trophy.league_id}`);
-                                                        }}
-                                                    >
-                                                        {trophy.competition_name}
-                                                    </span>
-                                                ) : (
-                                                    <span className="hof-conquest-nolink">
-                                                        {trophy.competition_name}
-                                                    </span>
-                                                )}
-                                            </span>
-                                            {hasLeague && <span className="hof-conquest-arrow">→</span>}
-                                            {isAdmin && (
-                                                <Popconfirm
-                                                    title="¿Eliminar trofeo?"
-                                                    description="¿Seguro que quieres eliminar esta victoria del palmarés?"
-                                                    onConfirm={(e) => handleDeleteTrophy(trophy.id, e)}
-                                                    okText="Eliminar"
-                                                    cancelText="Cancelar"
-                                                    okButtonProps={{ danger: true }}
-                                                >
-                                                    <button
-                                                        className="hof-conquest-delete-btn"
-                                                        title="Eliminar este trofeo"
-                                                        onClick={(e) => e.stopPropagation()}
-                                                    >
-                                                        <CloseOutlined />
-                                                    </button>
-                                                </Popconfirm>
-                                            )}
-                                        </div>
-                                    );
-                                })
-                            ) : (
-                                <Text type="secondary">Sin victorias registradas aún.</Text>
-                            )}
-                        </div>
-                    </div>
+                        <h4 className="mb-2 mt-0 text-sm font-bold text-ink">Historial de Conquistas</h4>
+                        {selectedPlayer.trophies && selectedPlayer.trophies.length > 0 ? (
+                            <ul className="m-0 flex max-h-60 list-none flex-col gap-2 overflow-y-auto p-0">
+                                {selectedPlayer.trophies.map((trophy) => (
+                                    <li key={trophy.id} className="flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] border-2 border-line pl-3 pr-1">
+                                        <span className="size-2.5 shrink-0 rounded-full border border-on-rank bg-rank-1" aria-hidden="true" />
+                                        {trophy.league_id ? (
+                                            <button
+                                                type="button"
+                                                className="pg-focus flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 self-stretch rounded-[8px] border-0 bg-transparent p-0 text-left text-sm font-bold text-primary-ink -outline-offset-2 hover:underline"
+                                                onClick={() => {
+                                                    setIsPlayerModalOpen(false);
+                                                    navigate(`/leagues/${trophy.league_id}`);
+                                                }}
+                                            >
+                                                <span className="min-w-0 truncate">{trophy.competition_name}</span>
+                                                <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
+                                            </button>
+                                        ) : (
+                                            <span className="min-w-0 flex-1 truncate text-sm text-ink-soft">{trophy.competition_name}</span>
+                                        )}
+                                        {isAdmin && (
+                                            <Popconfirm
+                                                title="¿Eliminar trofeo?"
+                                                description="¿Seguro que quieres eliminar esta victoria del palmarés?"
+                                                onConfirm={() => handleDeleteTrophy(trophy.id)}
+                                                okText="Eliminar"
+                                                cancelText="Cancelar"
+                                                danger
+                                            >
+                                                <button type="button" className={ICON_BUTTON} title="Eliminar este trofeo" aria-label={`Eliminar el trofeo ${trophy.competition_name}`}>
+                                                    <X size={16} aria-hidden="true" />
+                                                </button>
+                                            </Popconfirm>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <Empty compact description="Sin victorias registradas aún." />
+                        )}
+                    </>
                 )}
             </Modal>
 
-            {/* ═══════════════════════════════════════════ */}
-            {/*            ADMIN FORM MODAL                */}
-            {/* ═══════════════════════════════════════════ */}
-            <Modal
-                title={
-                    <div style={{ padding: '4px 0' }}>
-                        <Title level={4} style={{ margin: 0 }}>Añadir Trofeo</Title>
-                        <Text type="secondary" style={{ fontSize: 13 }}>
-                            Registra una victoria manualmente al palmarés de un jugador
-                        </Text>
-                    </div>
-                }
-                open={isFormModalOpen}
-                onCancel={() => setIsFormModalOpen(false)}
-                footer={null}
-                centered
-                width={520}
-            >
-                <Form
-                    form={form}
-                    layout="vertical"
-                    onFinish={handleCreateTrophy}
-                    initialValues={{ date: dayjs() }}
-                >
-                    <Form.Item
-                        name="user_id"
-                        label="Jugador"
-                        rules={[{ required: true, message: 'Selecciona un jugador' }]}
-                    >
+            {/* ── Formulario de administración ── */}
+            <Modal open={isFormModalOpen} onClose={() => setIsFormModalOpen(false)} title="Añadir Trofeo">
+                <form onSubmit={handleCreateTrophy} noValidate className="flex flex-col gap-4">
+                    <p className="m-0 text-[13px] text-ink-soft">Registra una victoria manualmente al palmarés de un jugador</p>
+
+                    <Field label="Jugador" required error={errors.user_id}>
                         <Select
+                            searchable
                             placeholder="Selecciona un jugador..."
-                            options={(Array.isArray(allUsers) ? allUsers : []).map(u => ({
-                                value: u.id,
-                                label: u.username
-                            }))}
-                            showSearch
-                            filterOption={(input, option) =>
-                                (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                            }
+                            value={form.user_id}
+                            onChange={(v) => setField('user_id', v)}
+                            options={allUsers.map(u => ({ value: u.id, label: u.username }))}
                         />
-                    </Form.Item>
+                    </Field>
 
-                    <Form.Item
-                        name="competition_name"
-                        label="Nombre de la Competición"
-                        rules={[{ required: true, message: 'Introduce el nombre de la competición' }]}
-                    >
-                        <Input placeholder="Ej: LEC WINTER 2025" />
-                    </Form.Item>
+                    <Field label="Nombre de la Competición" required error={errors.competition_name}>
+                        <Input
+                            placeholder="Ej: LEC WINTER 2025"
+                            value={form.competition_name}
+                            onChange={(e) => setField('competition_name', e.target.value)}
+                            invalid={Boolean(errors.competition_name)}
+                        />
+                    </Field>
 
-                    <Form.Item
-                        name="date"
-                        label="Fecha"
-                    >
-                        <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
-                    </Form.Item>
+                    <Field label="Fecha">
+                        <DateInput value={form.date} onChange={(v) => setField('date', v)} />
+                    </Field>
 
-                    <Form.Item
-                        name="league_id"
-                        label="Vincular a liga existente (opcional)"
-                    >
+                    <Field label="Vincular a liga existente (opcional)">
                         <Select
+                            searchable
                             placeholder="No vincular a ninguna liga"
-                            allowClear
-                            options={(Array.isArray(allLeagues) ? allLeagues : []).map(l => ({
-                                value: l.id,
-                                label: l.name
-                            }))}
-                            showSearch
-                            filterOption={(input, option) =>
-                                (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                            }
+                            value={form.league_id}
+                            onChange={(v) => setField('league_id', v)}
+                            options={[{ value: null, label: 'No vincular a ninguna liga' }, ...allLeagues.map(l => ({ value: l.id, label: l.name }))]}
                         />
-                    </Form.Item>
+                    </Field>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 24 }}>
-                        <Button onClick={() => setIsFormModalOpen(false)}>
-                            Cancelar
-                        </Button>
-                        <Button
-                            type="primary"
-                            htmlType="submit"
-                            loading={submitting}
-                        >
-                            Añadir Trofeo
-                        </Button>
+                    <div className="mt-1 flex flex-wrap justify-end gap-2.5">
+                        <Button onClick={() => setIsFormModalOpen(false)}>Cancelar</Button>
+                        <Button variant="primary" type="submit" loading={submitting}>Añadir Trofeo</Button>
                     </div>
-                </Form>
+                </form>
             </Modal>
         </div>
     );
