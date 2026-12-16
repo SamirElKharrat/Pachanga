@@ -145,7 +145,7 @@ export default function EconomyAdmin() {
             <Card
                 padding="sm"
                 title="Qué entra y qué sale"
-                extra={<Text tone="soft" size="xs" className="max-w-[130px] text-right sm:max-w-none">Entra {flows.earned} · sale {flows.spent} · neto {signed(flows.net)}</Text>}
+                extra={<Text tone="soft" size="xs" className="max-w-[130px] text-right sm:max-w-none">Entran {flows.earned}, salen {flows.spent}: neto {signed(flows.net)}</Text>}
             >
                 <AdminTable rowKey="reason" caption="Qué entra y qué sale" loading={loading} data={flows.byReason} columns={flowColumns} />
             </Card>

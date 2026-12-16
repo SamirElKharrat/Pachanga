@@ -141,7 +141,7 @@ const ResultTable = ({ results, matches, userPredictions = [] }) => {
                             >
                                 <span
                                     className={cx(
-                                        'block h-2 rounded-full transition-all motion-reduce:transition-none',
+                                        'block h-2 rounded-full transition-[width,background-color] motion-reduce:transition-none',
                                         i === page ? 'w-5 bg-primary' : 'w-2 bg-pendiente',
                                     )}
                                 />

@@ -104,7 +104,7 @@ export default function DuelNotice() {
     const half = (u, side, text) => (
         <div className={cx('dn-half', side, u?.logo_url && 'has-ph')} style={photo(u)}>
             {!u?.logo_url && <span className="dn-initial font-title" aria-hidden="true">{u?.username?.[0]?.toUpperCase()}</span>}
-            <span className="dn-lbl text-xs font-extrabold uppercase tracking-[0.16em] text-ink">{text}</span>
+            <span className="dn-lbl text-xs font-extrabold text-ink">{text}</span>
             <span className={`dn-nm pg-title text-ink${nameSize(u)}`}>{u?.username}</span>
         </div>
     );

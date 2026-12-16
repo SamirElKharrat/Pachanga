@@ -133,7 +133,7 @@ const IsGuilleWinning = () => {
                         yes ? 'border-rank-1 shadow-hard-sm' : 'border-edge shadow-hard-sm',
                     )}
                 />
-                <p className="m-0 text-xs font-extrabold uppercase tracking-[0.12em] text-ink-soft">¿Está ganando Guille?</p>
+                <p className="m-0 text-xs font-extrabold text-ink-soft">¿Está ganando Guille?</p>
                 <p
                     className={cx(
                         'guille-verdict pg-title m-0 leading-[0.9]',

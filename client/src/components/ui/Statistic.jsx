@@ -23,7 +23,7 @@ export default function Statistic({ title, value, precision, prefix, suffix, for
             : (typeof value === 'number' ? value.toLocaleString('es-ES') : value));
     return (
         <div className={cx('flex flex-col gap-0.5', className)}>
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{title}</span>
+            <span className="text-xs font-bold text-ink-soft">{title}</span>
             <span className={cx('pg-title flex items-baseline gap-1 text-2xl tabular-nums', TONE[tone])}>
                 {prefix && <span className="text-lg">{prefix}</span>}
                 {shown}

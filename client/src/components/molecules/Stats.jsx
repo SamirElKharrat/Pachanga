@@ -825,7 +825,7 @@ function TabJugador({ detail, detailFailed, players, rounds, focusId, mine, scop
                     {breakdown.manual !== 0 && (
                         <Note>
                             Además, <b>{signed(breakdown.manual, 0)} pts</b> añadidos a mano al cerrar las
-                            ligas —los de dónde quedó {mine ? 'tu' : 'su'} equipo favorito— que no salen de ninguna
+                            ligas (los de dónde quedó {mine ? 'tu' : 'su'} equipo favorito), que no salen de ninguna
                             predicción y por eso van fuera de la barra.
                         </Note>
                     )}

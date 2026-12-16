@@ -233,7 +233,7 @@ export default function Landing() {
                     {/* ── Próximos partidos ── */}
                     {showcase.nextMatches.length > 0 && (
                         <motion.div {...reveal} className="min-w-0">
-                            <span className="mb-2 block text-[11px] font-bold uppercase tracking-[0.08em] text-ink-soft">Se juega pronto</span>
+                            <span className="mb-2 block text-xs font-bold text-ink-soft">Se juega pronto</span>
                             <div className="-mt-2 flex gap-3 overflow-x-auto px-1 pb-2 pt-[18px] [scrollbar-width:none]">
                                 {showcase.nextMatches.map(m => (
                                     <MatchCard key={m.id} match={m} onClick={goLogin} />

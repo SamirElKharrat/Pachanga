@@ -29,7 +29,7 @@ function CompareRow({ label, a, b, colorA, colorB, format = (v) => v, lowerIsBet
         <div className="grid grid-cols-[62px_1fr_116px_1fr_62px] items-center gap-2 border-0 border-solid border-line py-2.5 [&+&]:border-t max-[900px]:grid-cols-[auto_minmax(0,1fr)_88px_minmax(0,1fr)_auto] max-[900px]:gap-1.5">
             <span className={cx(NUM, 'text-right')}>{format(a)}</span>
             <Bar share={Math.abs(a) / top} color={colorA} wins={aWins} right />
-            <span className="text-center text-[11px] font-bold uppercase tracking-[0.04em] text-ink-soft">{label}</span>
+            <span className="text-center text-xs font-bold text-ink-soft">{label}</span>
             <Bar share={Math.abs(b) / top} color={colorB} wins={bWins} />
             <span className={NUM}>{format(b)}</span>
         </div>

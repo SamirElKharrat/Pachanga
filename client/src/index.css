@@ -75,7 +75,8 @@ html[data-theme="worlds"] {
 
 /* ── IGNITION: Bottom-to-Top Fire on Hover or when Selected ──
    .pg-nav-item es el menú lateral (UserMenu). Solo al pasar: la pieza seleccionada es amarilla y el fuego no se leería. */
-.pg-nav-item:not([aria-current="page"]):hover .hof-flame-fire {
+.pg-nav-item:not([aria-current="page"]):hover .hof-flame-fire,
+.pg-nav-item:not([aria-current="page"]):focus-visible .hof-flame-fire {
     clip-path: inset(0% 0 0 0); /* Smoothly reveals text from bottom to top */
     filter: 
         drop-shadow(0 0 4px color-mix(in srgb, var(--hof-spark) 80%, transparent))

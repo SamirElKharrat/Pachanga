@@ -26,7 +26,7 @@ export default function YearFilter({ leagues = [], selectedYear, onYearChange })
 
     return (
         <div className="mb-4 min-w-0">
-            <span className="mb-2 block text-[11px] font-bold uppercase tracking-[0.08em] text-ink-soft">Año</span>
+            <span className="mb-2 block text-xs font-bold text-ink-soft">Año</span>
 
             <div className="hidden max-w-full overflow-x-auto min-[577px]:block">
                 <Segmented

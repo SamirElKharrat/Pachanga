@@ -84,8 +84,8 @@ const NextGames = () => {
 
     return (
         <div data-tour="next-games" className="my-4 px-4">
-            <span className="mb-2 block text-[11px] font-bold uppercase tracking-[0.08em] text-ink-soft">
-                Próximos Partidos
+            <span className="mb-2 block text-xs font-bold text-ink-soft">
+                Próximos partidos
             </span>
 
             {/* El margen negativo con relleno deja sitio a la tarjeta cuando se levanta con el

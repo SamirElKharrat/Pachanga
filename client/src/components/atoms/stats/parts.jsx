@@ -129,7 +129,7 @@ export function Moment({ mark, text, kind, main, foot }) {
             className="relative overflow-hidden rounded-[12px] border-2 border-line border-l-[5px] border-l-(color:--m-mark) px-4 py-3.5"
             style={{ '--m-mark': mark, '--m-text': text }}
         >
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-(color:--m-text)">{kind}</div>
+            <div className="text-xs font-extrabold text-(color:--m-text)">{kind}</div>
             <div className="mt-1.5 text-[14.5px] font-bold leading-snug text-ink">{main}</div>
             <div className="mt-1.5 text-xs text-ink-soft">{foot}</div>
         </div>

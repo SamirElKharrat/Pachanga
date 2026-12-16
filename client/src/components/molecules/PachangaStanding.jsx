@@ -479,7 +479,7 @@ const PachangaStanding = () => {
             <Modal
                 open={isRulesModalOpen}
                 onClose={() => setIsRulesModalOpen(false)}
-                title={`Normativa Oficial — Pachanga ${selectedYear}`}
+                title={`Normativa oficial de la Pachanga ${selectedYear}`}
                 icon={<BookOpen size={18} />}
                 width={800}
                 scrollBody

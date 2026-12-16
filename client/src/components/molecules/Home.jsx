@@ -88,7 +88,7 @@ function QuestionStrip({ questions, participation, answers, isCurrent, revealAns
 
     return (
         <div className="mt-3 border-0 border-t border-dashed border-line pt-3">
-            <p className="m-0 mb-2 text-[10px] font-bold uppercase tracking-[0.13em] text-ink-soft">
+            <p className="m-0 mb-2 text-xs font-bold text-ink-soft">
                 Preguntas{settled.length > 0
                     ? ` · +${won} de ${settled.length * QUESTION_POINTS}`
                     : ' · sin corregir'}

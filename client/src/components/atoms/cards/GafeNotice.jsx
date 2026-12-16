@@ -120,7 +120,7 @@ export default function GafeNotice() {
                         </div>
                     </div>
                     <div className="gn-msg flex flex-col items-center gap-1.5">
-                        {current.league?.name && <div className="text-xs font-bold uppercase tracking-[0.1em] text-ink-soft">{current.league.name}</div>}
+                        {current.league?.name && <div className="text-xs font-bold text-ink-soft">{current.league.name}</div>}
                         <div className="pg-title text-[26px] text-(--gn-title) sm:text-[32px]">{title}</div>
                         <div className="text-[15px] text-ink-soft [&_b]:text-ink">{sub}</div>
                         <Button variant="primary" size="lg" className="mt-4" onClick={close} autoFocus>

@@ -49,7 +49,7 @@ const tileIn = (i) => ({
 function Copy({ kicker, title, className, children }) {
     return (
         <div className={cx('flex min-w-0 flex-col items-start gap-2', className)}>
-            <span className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-primary-ink">{kicker}</span>
+            <span className="text-xs font-extrabold text-primary-ink">{kicker}</span>
             <h3 className="pg-title text-xl">{title}</h3>
             {children}
         </div>
@@ -93,7 +93,7 @@ export default function LandingNews({ onJoin }) {
     return (
         <section id="novedades" className="flex min-w-0 scroll-mt-20 flex-col gap-7">
             <motion.div className="flex max-w-[64ch] flex-col items-start" {...tileIn(0)}>
-                <span className="mb-3 text-xs font-extrabold uppercase tracking-[0.08em] text-primary-ink">
+                <span className="mb-3 text-xs font-extrabold text-primary-ink">
                     Nuevo en la Pachanga
                 </span>
                 <StickerTitle size="lg" className="mb-4">Acertar ya no es suficiente</StickerTitle>

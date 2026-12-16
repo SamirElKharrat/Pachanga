@@ -49,7 +49,7 @@ function MomentCard({ kind, moment, mark, text }) {
         lonelyQuestion: {
             title: `Solo la acertó ${moment.user ? moment.user.username : 'uno'}`,
             main: moment.text,
-            foot: `«${moment.answer}» · ${moment.answers} respondieron · jornada ${moment.week}`
+            foot: `«${moment.answer}», en la jornada ${moment.week}. Respondieron ${moment.answers}.`
         },
         hardestQuestion: {
             title: 'La pregunta más difícil',

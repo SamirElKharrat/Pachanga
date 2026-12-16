@@ -270,7 +270,7 @@ export default function Shop() {
                                 <CardEmblem cardKey={o.card} />
                                 <div className="flex min-w-0 flex-col leading-snug">
                                     <b className="text-sm text-ink">{o.label} · {matchName(o.match)}</b>
-                                    <Text as="small" tone="soft" size="xs">{o.league?.name} · a las {hourOf(o.match.date)} · solo vale en este partido</Text>
+                                    <Text as="small" tone="soft" size="xs">{o.league?.name}, a las {hourOf(o.match.date)}. Solo vale en este partido.</Text>
                                 </div>
                                 <div className="col-span-full flex items-center justify-between gap-3 sm:col-span-1">
                                     {o.bought ? <OwnedTag on>En tu mano</OwnedTag> : (
